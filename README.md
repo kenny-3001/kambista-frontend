@@ -2,7 +2,14 @@
 
 Aplicación web para cambiar dólares y soles con el tipo de cambio oficial de SUNAT. Consume la API de [kambista-backend](https://github.com/kenny-3001/kambista-backend).
 
-Stack: Vue 3, Vite, TypeScript, Vue Router, Pinia, Tailwind CSS y Vitest.
+Stack: Vue 3, Vite, TypeScript (estricto), Vue Router, Pinia, Tailwind CSS, decimal.js y Vitest.
+
+## Funcionalidades
+
+- **Registro e inicio de sesión**, con los mismos mensajes de validación que la API y sus errores mostrados en el campo que corresponde (email ya registrado, credenciales incorrectas, bloqueo temporal tras varios intentos fallidos con los minutos a esperar).
+- **Cambio de divisas** USD ↔ PEN con el tipo de cambio vigente, que se actualiza cada 30 segundos. Mientras se escribe se muestra el monto estimado, el tipo aplicado y el cálculo.
+- **Historial** por rango de fechas, con atajos (Hoy, Últimos 7 días, Este mes) y paginación. El administrador puede consultar el historial de otro usuario por su ID.
+- **Sesión**: se renueva sola mientras se usa la aplicación; si expira, se vuelve al login con un aviso y, al entrar de nuevo, a la página donde estaba.
 
 ## Requisitos
 
@@ -18,6 +25,8 @@ npm run dev
 ```
 
 La aplicación queda en `http://localhost:5173`, el origen que la API permite por defecto en CORS.
+
+Para probar como administrador, crea uno en el backend con `npm run seed:admin` (ver su README).
 
 ## Variables de entorno
 
@@ -38,3 +47,60 @@ La aplicación queda en `http://localhost:5173`, el origen que la API permite po
 | `npm run lint`          | Oxlint y ESLint, sin modificar archivos     |
 | `npm run lint:fix`      | Corrige automáticamente lo que se pueda     |
 | `npm run format:check`  | Verifica el formato con Prettier            |
+
+## Estructura
+
+```
+src/
+├── app/          # Arranque: router, guards, cabecera común, foco al navegar
+├── features/
+│   ├── auth/     # Login, registro, sesión y renovación de tokens
+│   ├── exchange/ # Tipo de cambio vigente y formulario de cambio
+│   └── history/  # Historial con filtros y paginación
+└── shared/       # Cliente HTTP, formularios, formato de montos y fechas, UI base
+```
+
+Cada funcionalidad agrupa su API, componentes, composables, vistas y pruebas. La lógica que no depende de Vue (cálculo del cambio, validaciones, fechas, lectura de la URL) está en módulos de TypeScript simples, probados por separado.
+
+## Decisiones de diseño
+
+### Sesión y tokens
+
+- El **access token** vive solo en memoria. El **refresh token** se guarda en `localStorage` para mantener la sesión al recargar; el riesgo frente a XSS sería menor con una cookie `httpOnly`, pero la API entrega el refresh token en el cuerpo de la respuesta, como pide el enunciado.
+- Ante un 401 por token vencido, el cliente HTTP renueva la sesión **una sola vez** aunque varias peticiones fallen a la vez, y repite las que fallaron. La renovación se serializa también **entre pestañas** (Web Locks API): como la API rota el refresh token y detecta su reutilización, dos pestañas renovando a la vez cerrarían la sesión.
+- Una renovación que termina después de un logout o de otro login se descarta y su token se revoca en el servidor.
+- Cerrar sesión en una pestaña la cierra en las demás.
+- Cerrar sesión revoca el refresh token, pero el access token ya emitido sigue siendo válido hasta que vence (15 minutos): es un JWT sin estado.
+
+### Montos y tipo de cambio
+
+- El estimado se calcula igual que la API: USD → PEN `monto × venta`, PEN → USD `monto ÷ compra`, con decimal.js y redondeo `ROUND_HALF_UP` a 2 decimales. Con números de JavaScript, `155 × 3.739` daría `579.54` en lugar de `579.55`. El monto que se muestra al confirmar es siempre el que registró la API.
+- El tipo de cambio se consulta cada 30 segundos, la misma frecuencia con que la API guarda uno nuevo. Se pausa con la pestaña oculta y se actualiza al volver. Si una actualización falla, se sigue mostrando el último tipo conocido, marcado como "Sin actualizar".
+
+### Historial
+
+- Los filtros y la página viven en la URL (`/historial?startDate=…&endDate=…&page=2`): recargar, usar el botón Atrás o compartir el enlace muestra lo mismo.
+- Las fechas son días completos en **hora de Perú**, igual que en la API, sea cual sea la zona horaria del dispositivo. Sin rango elegido se muestran los últimos 7 días.
+- Se piden 10 operaciones por página; el total llega en la cabecera `X-Total-Count`.
+- El campo de usuario solo se muestra al administrador. La API no tiene un endpoint para listar usuarios, así que el administrador necesita el ID del usuario a consultar.
+
+### Formularios
+
+- Los errores aparecen al enviar y, desde ahí, se actualizan mientras se escribe. No se valida al salir de un campo: el mensaje que aparece desplaza el botón de enviar bajo el puntero y el clic se pierde.
+- Al enviar con errores, el foco va al primer campo inválido.
+
+## Accesibilidad y móvil
+
+- Diseño adaptable desde 320 px de ancho sin desplazamiento horizontal; en móvil el historial se muestra como tarjetas y el tipo de cambio aparece antes del formulario.
+- Áreas táctiles de al menos 44 px en móvil.
+- Al cambiar de página, el foco pasa al título de la nueva para que los lectores de pantalla la anuncien; cambiar filtros o página del historial no mueve el foco. Un enlace "Saltar al contenido" evita recorrer la cabecera con el teclado.
+- Los errores de cada campo están asociados a él (`aria-invalid`, `aria-describedby`); los avisos se anuncian (`role="alert"` para errores, `role="status"` para el resto) y el resultado de cada búsqueda del historial también.
+- Contraste según WCAG 2.2 AA. Revisado con axe-core en todas las páginas y estados, a 1280, 390 y 320 px.
+
+## Pruebas
+
+```bash
+npm test
+```
+
+Las pruebas de componentes montan la aplicación completa (router, guards, sesión y cliente HTTP reales) y simulan solo la API, así que cubren flujos como "la sesión expira y el usuario vuelve a la página donde estaba".
