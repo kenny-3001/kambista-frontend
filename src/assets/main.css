@@ -25,6 +25,9 @@
 
   --color-warning-soft: #fff4e0;
   --color-warning-ink: #7a4800;
+
+  --color-disabled: #e4e7ec;
+  --color-disabled-ink: #5f6773;
 }
 
 @layer base {
