@@ -87,12 +87,15 @@ describe('LoginView', () => {
 
   it('returns to the page the user wanted to see', async () => {
     mockApi({ 'POST /auth/login': () => json(200, apiSession()) })
-    const { router, wrapper, waitForRoute } = await renderApp('/historial')
-    expect(router.currentRoute.value.fullPath).toBe('/login?redirect=/historial')
+    // A full address, with several parameters, comes back intact.
+    const target = '/historial?startDate=2026-11-01&endDate=2026-11-10&page=2'
+    const { router, wrapper, waitForRoute } = await renderApp(target)
+    expect(router.currentRoute.value.path).toBe('/login')
+    expect(router.currentRoute.value.query.redirect).toBe(target)
 
     await fillAndSubmit(wrapper, 'juan@example.com', 'MiClave2024')
 
-    await waitForRoute('/historial')
+    await waitForRoute(target)
   })
 
   it('ignores a redirect to another site', async () => {

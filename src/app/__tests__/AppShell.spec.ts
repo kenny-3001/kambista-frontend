@@ -68,11 +68,13 @@ describe('AppShell', () => {
   })
 
   it('takes the user to the login when the session expires, ready to come back', async () => {
-    const { wrapper, session, waitForRoute } = await renderLoggedIn('/historial')
+    const page = '/historial?startDate=2026-11-01&endDate=2026-11-10'
+    const { wrapper, router, session } = await renderLoggedIn(page)
 
     session.expire()
 
-    await waitForRoute('/login?redirect=/historial')
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/login'))
+    expect(router.currentRoute.value.query.redirect).toBe(page)
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Tu sesión expiró. Inicia sesión nuevamente.',
     )
