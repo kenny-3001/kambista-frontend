@@ -5,12 +5,20 @@ import { createPinia } from 'pinia'
 import { createApp } from 'vue'
 import { createWebHistory } from 'vue-router'
 
+import { connectSession } from './features/auth/connect-session'
+import { useSessionStore } from './features/auth/stores/session'
+import { http } from './shared/api/http'
 import App from './app/App.vue'
 import { createAppRouter } from './app/router'
 
 const app = createApp(App)
+const pinia = createPinia()
+app.use(pinia)
 
-app.use(createPinia())
-app.use(createAppRouter(createWebHistory(import.meta.env.BASE_URL)))
+const session = useSessionStore(pinia)
+connectSession(http, session)
+session.syncAcrossTabs()
+
+app.use(createAppRouter(createWebHistory(import.meta.env.BASE_URL), session))
 
 app.mount('#app')

@@ -6,7 +6,10 @@ import App from '../App.vue'
 import { createAppRouter } from '../router'
 
 async function renderAt(path: string) {
-  const router = createAppRouter(createMemoryHistory())
+  const router = createAppRouter(createMemoryHistory(), {
+    isAuthenticated: false,
+    restore: async () => {},
+  })
   await router.push(path)
   await router.isReady()
   const wrapper = mount(App, { global: { plugins: [router] } })
