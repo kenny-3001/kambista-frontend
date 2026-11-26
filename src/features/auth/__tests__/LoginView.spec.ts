@@ -207,6 +207,18 @@ describe('LoginView', () => {
     )
   })
 
+  it('explains that another account was opened in another tab', async () => {
+    mockApi({})
+    const { session, wrapper } = await renderApp('/login')
+
+    session.replacedByOtherAccount = true
+    await flushPromises()
+
+    expect(wrapper.get('[role="status"]').text()).toBe(
+      'Se inició sesión con otra cuenta en otra pestaña.',
+    )
+  })
+
   it('confirms a new account when registration could not log in', async () => {
     mockApi({})
     const { wrapper } = await renderApp('/login?registered=1')

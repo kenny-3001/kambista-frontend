@@ -28,6 +28,9 @@ const submitting = ref(false)
 
 /** Explains why the user is here, until something else needs saying. */
 const notice = computed<FormAlert | null>(() => {
+  if (session.replacedByOtherAccount) {
+    return { tone: 'warning', message: 'Se inició sesión con otra cuenta en otra pestaña.' }
+  }
   if (session.sessionExpired) {
     return { tone: 'warning', message: 'Tu sesión expiró. Inicia sesión nuevamente.' }
   }

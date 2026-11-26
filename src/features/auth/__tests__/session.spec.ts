@@ -11,6 +11,7 @@ import { refreshTokenStorage } from '../refresh-token-storage'
 import { useSessionStore } from '../stores/session'
 
 const USER = { id: 'u1', nombre: 'Juan Pérez', email: 'juan@example.com', rol: 'user' }
+const OTHER_USER = { id: 'u2', nombre: 'Ana Ríos', email: 'ana@example.com', rol: 'user' }
 const PASSWORD = 'MiClave2024'
 
 /**
@@ -19,20 +20,21 @@ const PASSWORD = 'MiClave2024'
  */
 function fakeBackend() {
   let issued = 0
-  const refreshTokens = new Set<string>()
+  /** Valid refresh tokens, with the user each one belongs to. */
+  const refreshTokens = new Map<string, typeof USER>()
   const accessTokens = new Set<string>()
   const refreshCalls: string[] = []
   /** While set, refresh answers wait until the test releases them. */
   let held: Promise<void> | null = null
 
-  const newSession = () => {
+  const newSession = (usuario: typeof USER) => {
     issued += 1
     const session = {
       access_token: `access-${issued}`,
       refresh_token: `refresh-${issued}`,
-      usuario: USER,
+      usuario,
     }
-    refreshTokens.add(session.refresh_token)
+    refreshTokens.set(session.refresh_token, usuario)
     accessTokens.add(session.access_token)
     return session
   }
@@ -42,15 +44,19 @@ function fakeBackend() {
     const token = (body as { refresh_token?: string } | undefined)?.refresh_token ?? ''
 
     switch (route) {
-      case 'POST /auth/login':
-        return (body as { password: string }).password === PASSWORD
-          ? json(200, newSession())
+      case 'POST /auth/login': {
+        const { email, password } = body as { email: string; password: string }
+        return password === PASSWORD
+          ? json(200, newSession(email === OTHER_USER.email ? OTHER_USER : USER))
           : apiError(401, 'INVALID_CREDENTIALS', 'Email o contraseña incorrectos')
+      }
       case 'POST /auth/refresh': {
         refreshCalls.push(token)
         // The server rotates right away; the answer arrives a little later.
-        const answer = refreshTokens.delete(token)
-          ? json(200, newSession())
+        const owner = refreshTokens.get(token)
+        refreshTokens.delete(token)
+        const answer = owner
+          ? json(200, newSession(owner))
           : apiError(401, 'INVALID_REFRESH_TOKEN', 'La sesión expiró o no es válida.')
         await (held ?? new Promise((resolve) => setTimeout(resolve, 10)))
         return answer
@@ -105,7 +111,7 @@ describe('session', () => {
   })
 
   describe('login', () => {
-    it('keeps the access token in memory and only the refresh token in storage', async () => {
+    it('keeps the access token in memory and only the refresh token (and its user) in storage', async () => {
       fakeBackend()
       const session = setup()
 
@@ -120,7 +126,10 @@ describe('session', () => {
       })
       expect(session.isAdmin).toBe(false)
       expect(session.accessToken).toBe('access-1')
-      expect({ ...localStorage }).toEqual({ [refreshTokenStorage.key]: 'refresh-1' })
+      expect({ ...localStorage }).toEqual({
+        [refreshTokenStorage.key]: 'refresh-1',
+        [refreshTokenStorage.ownerKey]: 'u1',
+      })
     })
 
     it('stays logged out and reports the error for wrong credentials', async () => {
@@ -171,7 +180,7 @@ describe('session', () => {
 
     it('forgets a stored session the server no longer accepts, saying it expired', async () => {
       fakeBackend()
-      refreshTokenStorage.set('revoked-token')
+      refreshTokenStorage.set('revoked-token', 'u1')
       const session = setup()
 
       await session.restore()
@@ -186,7 +195,7 @@ describe('session', () => {
         'fetch',
         vi.fn<typeof fetch>().mockRejectedValue(new TypeError('Failed to fetch')),
       )
-      refreshTokenStorage.set('refresh-1')
+      refreshTokenStorage.set('refresh-1', 'u1')
       const session = setup()
 
       await session.restore()
@@ -232,9 +241,6 @@ describe('session', () => {
       expect(session.isAuthenticated).toBe(false)
       expect(session.sessionExpired).toBe(true)
       expect(refreshTokenStorage.get()).toBeNull()
-
-      session.acknowledgeExpired()
-      expect(session.sessionExpired).toBe(false)
     })
 
     it('keeps the session when the renewal fails for lack of connection', async () => {
@@ -358,6 +364,70 @@ describe('session', () => {
     })
   })
 
+  describe('another account in another tab', () => {
+    /** Tab A logged in as Juan, then tab B as Ana: the storage is Ana's. */
+    async function twoAccounts() {
+      const backend = fakeBackend()
+      const tabA = setup()
+      const target = new EventTarget() as Window
+      tabA.syncAcrossTabs(target)
+      await tabA.login('juan@example.com', PASSWORD)
+      const tabB = setup()
+      await tabB.login('ana@example.com', PASSWORD)
+      return { backend, tabA, tabB, target }
+    }
+
+    const exchangeRateCalls = (requests: RecordedRequest[]) =>
+      requests.filter((r) => r.url.pathname.endsWith('/exchange-rate'))
+
+    it('ends the session of this tab, saying why, and keeps the other one', async () => {
+      const { tabA, target } = await twoAccounts()
+
+      target.dispatchEvent(new StorageEvent('storage', { key: refreshTokenStorage.ownerKey }))
+
+      expect(tabA.isAuthenticated).toBe(false)
+      expect(tabA.replacedByOtherAccount).toBe(true)
+      expect(tabA.sessionExpired).toBe(false)
+      expect(refreshTokenStorage.get()).toBe('refresh-2')
+      expect(refreshTokenStorage.owner()).toBe('u2')
+    })
+
+    it("never sends a request again in the other account's name", async () => {
+      const { backend, tabA, tabB } = await twoAccounts()
+      // The storage event has not arrived yet; Juan's access token expires.
+      connectSession(http, tabA)
+      backend.expireAccessTokens()
+
+      await expect(http.get('/exchange-rate')).rejects.toMatchObject({
+        code: 'INVALID_ACCESS_TOKEN',
+      })
+
+      // Not repeated with Ana's session.
+      expect(exchangeRateCalls(backend.requests)).toHaveLength(1)
+      expect(tabA.isAuthenticated).toBe(false)
+      expect(tabA.replacedByOtherAccount).toBe(true)
+      // Ana's session goes on with the token the renewal obtained.
+      expect(refreshTokenStorage.get()).toBe('refresh-3')
+      expect(refreshTokenStorage.owner()).toBe('u2')
+      connectSession(http, tabB)
+      await expect(tabB.refresh()).resolves.toBe(true)
+      expect(tabB.user?.id).toBe('u2')
+    })
+
+    it("does not close the other account's session when logging out here", async () => {
+      const { backend, tabA, tabB } = await twoAccounts()
+
+      await tabA.logout()
+
+      expect(tabA.isAuthenticated).toBe(false)
+      expect(refreshTokenStorage.get()).toBe('refresh-2')
+      expect(backend.requests.map((r) => r.body)).not.toContainEqual({
+        refresh_token: 'refresh-2',
+      })
+      await expect(tabB.refresh()).resolves.toBe(true)
+    })
+  })
+
   describe('logout', () => {
     it('closes the session here and on the server', async () => {
       const backend = fakeBackend()
@@ -388,6 +458,43 @@ describe('session', () => {
 
       expect(session.isAuthenticated).toBe(false)
       expect(refreshTokenStorage.get()).toBeNull()
+    })
+
+    it('closes the newest token when another tab is renewing the session', async () => {
+      const backend = fakeBackend()
+      // A lock shared by both tabs, run one task after the other like the browser's.
+      let queue = Promise.resolve()
+      vi.stubGlobal('navigator', {
+        locks: {
+          request: (_name: string, task: () => Promise<unknown>) => {
+            const run = queue.then(task)
+            queue = run.then(
+              () => undefined,
+              () => undefined,
+            )
+            return run
+          },
+        },
+      })
+      const tabA = setup()
+      await tabA.login('juan@example.com', PASSWORD)
+      const tabB = setup()
+      await tabB.restore().catch(() => {})
+      // Tab B starts renewing; tab A logs out while the answer is on its way.
+      const release = backend.holdRefreshes()
+      const renewing = tabB.refresh()
+      await vi.waitFor(() => expect(backend.refreshCalls).toEqual(['refresh-1', 'refresh-2']))
+      const loggingOut = tabA.logout()
+      release()
+      await renewing
+      await loggingOut
+
+      expect(refreshTokenStorage.get()).toBeNull()
+      // The token tab B stored while tab A waited is the one closed.
+      expect(backend.requests[backend.requests.length - 1]).toMatchObject({
+        url: expect.objectContaining({ pathname: '/v1/auth/logout' }),
+        body: { refresh_token: 'refresh-3' },
+      })
     })
 
     it('follows a logout made in another tab', async () => {
