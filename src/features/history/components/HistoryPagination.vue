@@ -3,6 +3,8 @@ import { computed, nextTick, ref, watch } from 'vue'
 
 import AppButton from '@/shared/ui/AppButton.vue'
 
+import { pageCount, pageSummary } from '../pagination'
+
 const props = defineProps<{ page: number; total: number; pageSize: number }>()
 const emit = defineEmits<{ change: [page: number] }>()
 
@@ -28,25 +30,17 @@ watch(
   },
 )
 
-const pageCount = computed(() => Math.max(1, Math.ceil(props.total / props.pageSize)))
-
-/** "Mostrando 11–20 de 26 operaciones", or just the count on a single page. */
-const summary = computed(() => {
-  const noun = props.total === 1 ? 'operación' : 'operaciones'
-  if (pageCount.value === 1) return `${props.total} ${noun}`
-  const from = (props.page - 1) * props.pageSize + 1
-  const to = Math.min(props.page * props.pageSize, props.total)
-  return `Mostrando ${from}–${to} de ${props.total} ${noun}`
-})
+const pages = computed(() => pageCount(props.total, props.pageSize))
+const summary = computed(() => pageSummary(props.page, props.total, props.pageSize))
 </script>
 
 <template>
   <div
     class="flex flex-col gap-3 border-t border-line px-4 py-3 sm:flex-row sm:items-center sm:justify-between lg:px-5"
   >
-    <!-- Announced after each page change. -->
-    <p class="text-[13px] text-muted tabular-nums" aria-live="polite">{{ summary }}</p>
-    <nav v-if="pageCount > 1" ref="nav" aria-label="Paginación" class="flex items-center gap-2">
+    <!-- The page announces it (HistoryView), together with the other outcomes. -->
+    <p class="text-[13px] text-muted tabular-nums">{{ summary }}</p>
+    <nav v-if="pages > 1" ref="nav" aria-label="Paginación" class="flex items-center gap-2">
       <AppButton
         variant="secondary"
         class="flex-1 sm:flex-none"
@@ -56,12 +50,12 @@ const summary = computed(() => {
         Anterior
       </AppButton>
       <span class="px-1.5 text-[13px] whitespace-nowrap text-muted">
-        Página {{ page }} de {{ pageCount }}
+        Página {{ page }} de {{ pages }}
       </span>
       <AppButton
         variant="secondary"
         class="flex-1 sm:flex-none"
-        :disabled="page >= pageCount"
+        :disabled="page >= pages"
         @click="go('next')"
       >
         Siguiente

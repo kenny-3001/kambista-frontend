@@ -41,7 +41,10 @@ defineProps<{ transaction: TransactionDto }>()
       Tipo de cambio {{ formatRate(transaction.tipoCambio) }} ·
       {{ formatDateTime(transaction.fecha) }}
     </p>
-    <RouterLink to="/historial" class="text-sm font-semibold text-brand hover:text-brand-hover">
+    <RouterLink
+      to="/historial"
+      class="inline-flex min-h-11 items-center self-start text-sm font-semibold text-brand hover:text-brand-hover"
+    >
       Ver historial
     </RouterLink>
   </section>

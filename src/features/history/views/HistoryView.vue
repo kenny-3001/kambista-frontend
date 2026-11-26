@@ -18,6 +18,7 @@ import {
   type HistoryQuery,
 } from '../history-query'
 import { peruToday } from '../history-range'
+import { pageSummary } from '../pagination'
 import type { HistoryFilters as Filters } from '../validation'
 
 const route = useRoute()
@@ -75,6 +76,17 @@ function search(filters: Filters) {
   }
 }
 
+/**
+ * What screen readers hear once a search, page or retry is answered: one
+ * message for every outcome (errors announce themselves).
+ */
+const announcement = computed(() => {
+  if (loading.value || problem.value || pastTheEnd.value) return ''
+  return items.value.length > 0
+    ? pageSummary(query.value.page, total.value, HISTORY_PAGE_SIZE)
+    : 'No hay operaciones en este rango'
+})
+
 const range = computed(
   () => `${formatCalendarDate(query.value.startDate)} y ${formatCalendarDate(query.value.endDate)}`,
 )
@@ -95,6 +107,8 @@ const range = computed(
       :today="today"
       @search="search"
     />
+
+    <p class="sr-only" aria-live="polite">{{ announcement }}</p>
 
     <section
       aria-labelledby="history-results-title"
@@ -140,7 +154,7 @@ const range = computed(
           </p>
           <RouterLink
             to="/cambiar"
-            class="mt-1 text-sm font-semibold text-brand hover:text-brand-hover"
+            class="inline-flex min-h-11 items-center px-1 text-sm font-semibold text-brand hover:text-brand-hover"
           >
             Hacer un cambio
           </RouterLink>

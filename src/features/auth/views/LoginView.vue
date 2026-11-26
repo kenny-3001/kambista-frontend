@@ -95,7 +95,10 @@ async function submit() {
 
     <p class="text-center text-sm text-muted">
       ¿No tienes cuenta?
-      <RouterLink to="/registro" class="font-semibold text-brand hover:text-brand-hover">
+      <RouterLink
+        to="/registro"
+        class="inline-flex min-h-11 items-center px-1 font-semibold text-brand hover:text-brand-hover"
+      >
         Regístrate
       </RouterLink>
     </p>

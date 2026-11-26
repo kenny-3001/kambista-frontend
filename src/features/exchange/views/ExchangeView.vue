@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { nextTick, ref } from 'vue'
 
 import type { TransactionDto } from '../api/exchange-api'
 import ExchangeForm from '../components/ExchangeForm.vue'
@@ -9,6 +9,21 @@ import { useExchangeRate } from '../composables/use-exchange-rate'
 
 const { rate, loading, problem, refreshFailed, reload } = useExchangeRate()
 const lastTransaction = ref<TransactionDto | null>(null)
+const lastOperation = ref<InstanceType<typeof LastOperation> | null>(null)
+
+/**
+ * On phones the confirmation appears below the form, possibly off screen:
+ * scroll just enough to show it (screen readers already announce it).
+ */
+async function showCreated(transaction: TransactionDto) {
+  lastTransaction.value = transaction
+  await nextTick()
+  const element: unknown = lastOperation.value?.$el
+  if (element instanceof HTMLElement) {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    element.scrollIntoView?.({ block: 'nearest', behavior: reduceMotion ? 'auto' : 'smooth' })
+  }
+}
 </script>
 
 <template>
@@ -33,10 +48,11 @@ const lastTransaction = ref<TransactionDto | null>(null)
       <ExchangeForm
         class="lg:col-start-1 lg:row-span-2 lg:row-start-1"
         :rate="rate"
-        @created="lastTransaction = $event"
+        @created="showCreated"
       />
       <LastOperation
         v-if="lastTransaction"
+        ref="lastOperation"
         class="lg:col-start-2 lg:row-start-2"
         :transaction="lastTransaction"
       />

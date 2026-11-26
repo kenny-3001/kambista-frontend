@@ -6,6 +6,8 @@ import { useSessionStore } from '@/features/auth/stores/session'
 import AppButton from '@/shared/ui/AppButton.vue'
 import BrandMark from '@/shared/ui/BrandMark.vue'
 
+import { focusPageHeading } from './focus-on-navigation'
+
 const session = useSessionStore()
 const loggingOut = ref(false)
 
@@ -23,9 +25,21 @@ async function logout() {
 
 <template>
   <div class="flex min-h-screen flex-col">
+    <!-- First stop of the Tab key: skips the header and its links. -->
+    <a
+      href="#contenido"
+      class="sr-only rounded-lg border border-line-strong bg-surface text-sm font-semibold text-brand focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:px-4 focus:py-2.5"
+      @click.prevent="focusPageHeading"
+    >
+      Saltar al contenido
+    </a>
     <header class="border-b border-line bg-surface">
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:h-16 sm:gap-10 sm:px-10">
-        <RouterLink to="/cambiar" class="rounded-md" aria-label="Kambista: ir a cambiar divisas">
+        <RouterLink
+          to="/cambiar"
+          class="flex h-11 items-center rounded-md"
+          aria-label="Kambista: ir a cambiar divisas"
+        >
           <BrandMark />
         </RouterLink>
 
@@ -84,7 +98,7 @@ async function logout() {
       </nav>
     </header>
 
-    <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-10 sm:py-10">
+    <main id="contenido" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-10 sm:py-10">
       <RouterView />
     </main>
   </div>

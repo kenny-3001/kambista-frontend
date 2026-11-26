@@ -266,6 +266,22 @@ describe('HistoryView', () => {
     expect(historyRequests()).toHaveLength(1)
   })
 
+  it('tells screen readers the outcome of each search', async () => {
+    let empty = false
+    const { wrapper } = await renderHistory('/historial', {
+      history: (request) => (empty ? json(200, [], { 'X-Total-Count': '0' }) : paged(request)),
+    })
+    const announced = () => wrapper.get('p[aria-live="polite"]').text()
+    expect(announced()).toBe('Mostrando 1–10 de 23 operaciones')
+
+    await click(wrapper, 'Siguiente')
+    expect(announced()).toBe('Mostrando 11–20 de 23 operaciones')
+
+    empty = true
+    await click(wrapper, 'Hoy')
+    expect(announced()).toBe('No hay operaciones en este rango')
+  })
+
   describe('for a user', () => {
     it('has no user field and never sends a userId', async () => {
       const { wrapper, router, lastRequest } = await renderHistory(

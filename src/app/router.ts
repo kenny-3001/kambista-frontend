@@ -2,6 +2,8 @@ import { createRouter, type RouteRecordRaw, type RouterHistory } from 'vue-route
 
 import { createAuthGuard, HOME_PATH, type GuardSession } from '@/features/auth/auth-guard'
 
+import { focusPageOnNavigation } from './focus-on-navigation'
+
 declare module 'vue-router' {
   interface RouteMeta {
     /** Shown in the browser tab as "<title> · Kambista". */
@@ -65,6 +67,7 @@ export function createAppRouter(history: RouterHistory, session: GuardSession) {
   router.afterEach((to) => {
     document.title = to.meta.title ? `${to.meta.title} · ${APP_NAME}` : APP_NAME
   })
+  focusPageOnNavigation(router)
 
   return router
 }

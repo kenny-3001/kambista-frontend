@@ -111,7 +111,10 @@ async function submit() {
 
     <p class="text-center text-sm text-muted">
       ¿Ya tienes cuenta?
-      <RouterLink to="/login" class="font-semibold text-brand hover:text-brand-hover">
+      <RouterLink
+        to="/login"
+        class="inline-flex min-h-11 items-center px-1 font-semibold text-brand hover:text-brand-hover"
+      >
         Inicia sesión
       </RouterLink>
     </p>

@@ -205,6 +205,44 @@ describe('ExchangeView', () => {
     expect(wrapper.find('#exchange-amount-error').exists()).toBe(false)
   })
 
+  describe('brings the confirmation into view, below the form on phones', () => {
+    const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>()
+
+    beforeEach(() => {
+      // jsdom does not lay out the page, so it has no scrolling to offer.
+      Element.prototype.scrollIntoView = scrollIntoView
+      scrollIntoView.mockClear()
+    })
+
+    afterEach(() => {
+      delete (Element.prototype as Partial<Element>).scrollIntoView
+    })
+
+    it('scrolling just enough, smoothly', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await submit(wrapper)
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'smooth' })
+      expect(scrollIntoView.mock.contexts[0]).toBe(
+        wrapper.get('[aria-labelledby="last-operation-title"]').element,
+      )
+    })
+
+    it('without animation when the user prefers reduced motion', async () => {
+      vi.stubGlobal('matchMedia', (query: string) => ({
+        matches: query === '(prefers-reduced-motion: reduce)',
+      }))
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await submit(wrapper)
+
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest', behavior: 'auto' })
+    })
+  })
+
   it('sends a comma decimal as a number', async () => {
     const { wrapper, requests } = await renderExchange()
 

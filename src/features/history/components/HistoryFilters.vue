@@ -94,7 +94,7 @@ function applyShortcut(shortcut: RangeShortcut) {
         :key="shortcut.id"
         type="button"
         :aria-pressed="isApplied(shortcut)"
-        class="h-9 rounded-full border px-3 text-[13px] aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-ink aria-[pressed=false]:border-line-strong aria-[pressed=false]:bg-surface aria-[pressed=false]:font-medium aria-[pressed=false]:hover:bg-canvas"
+        class="h-11 rounded-full border px-3.5 sm:h-9 sm:px-3 text-[13px] aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-ink aria-[pressed=false]:border-line-strong aria-[pressed=false]:bg-surface aria-[pressed=false]:font-medium aria-[pressed=false]:hover:bg-canvas"
         @click="applyShortcut(shortcut)"
       >
         {{ shortcut.label }}
