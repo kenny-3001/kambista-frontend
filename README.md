@@ -69,11 +69,12 @@ Cada funcionalidad agrupa su API, componentes, composables, vistas y pruebas. La
 - El **access token** vive solo en memoria. El **refresh token** se guarda en `localStorage` para mantener la sesión al recargar; el riesgo frente a XSS sería menor con una cookie `httpOnly`, pero la API entrega el refresh token en el cuerpo de la respuesta, como pide el enunciado.
 - Ante un 401 por token vencido, el cliente HTTP renueva la sesión **una sola vez** aunque varias peticiones fallen a la vez, y repite las que fallaron. La renovación se serializa también **entre pestañas** (Web Locks API): como la API rota el refresh token y detecta su reutilización, dos pestañas renovando a la vez cerrarían la sesión.
 - Una renovación que termina después de un logout o de otro login se descarta y su token se revoca en el servidor.
-- Cerrar sesión en una pestaña la cierra en las demás.
+- Cerrar sesión en una pestaña la cierra en las demás. Todas las pestañas comparten una sola sesión: si en otra pestaña se inicia sesión con otra cuenta, esta pasa al login con un aviso y nunca reenvía una petición a nombre de la otra cuenta.
 - Cerrar sesión revoca el refresh token, pero el access token ya emitido sigue siendo válido hasta que vence (15 minutos): es un JWT sin estado.
 
 ### Montos y tipo de cambio
 
+- Se acepta la coma decimal (`500,50`), pero no una coma que podría separar miles (`1,500`, que la app muestra como `1,500.00`): en lugar de adivinar, se pide escribir `1500.50`.
 - El estimado se calcula igual que la API: USD → PEN `monto × venta`, PEN → USD `monto ÷ compra`, con decimal.js y redondeo `ROUND_HALF_UP` a 2 decimales. Con números de JavaScript, `155 × 3.739` daría `579.54` en lugar de `579.55`. El monto que se muestra al confirmar es siempre el que registró la API.
 - El tipo de cambio se consulta cada 30 segundos, la misma frecuencia con que la API guarda uno nuevo. Se pausa con la pestaña oculta y se actualiza al volver. Si una actualización falla, se sigue mostrando el último tipo conocido, marcado como "Sin actualizar".
 
