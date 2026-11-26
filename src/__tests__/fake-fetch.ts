@@ -22,6 +22,20 @@ export function apiError(status: number, error: string, message: string) {
   return json(status, { statusCode: status, error, message })
 }
 
+type RouteHandler = (request: RecordedRequest) => Response | Promise<Response>
+
+/**
+ * Fakes the API by route, e.g. `{ 'POST /auth/login': () => json(200, …) }`.
+ * Paths are relative to /v1; unknown routes answer 404.
+ */
+export function mockApi(routes: Record<string, RouteHandler>) {
+  return mockFetch((request) => {
+    const route = `${request.method} ${request.url.pathname.replace(/^\/v1/, '')}`
+    const handler = routes[route]
+    return handler ? handler(request) : apiError(404, 'ROUTE_NOT_FOUND', 'Ruta no encontrada')
+  })
+}
+
 /**
  * Replaces the global fetch with `handler` and records every request.
  * Undo it with `vi.unstubAllGlobals()`.

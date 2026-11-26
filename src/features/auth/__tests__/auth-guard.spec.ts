@@ -9,7 +9,7 @@ function setup(session: GuardSession) {
   const router = createRouter({
     history: createMemoryHistory(),
     routes: [
-      { path: '/', component: Empty, meta: { requiresAuth: true } },
+      { path: '/cambiar', component: Empty, meta: { requiresAuth: true } },
       { path: '/historial', component: Empty, meta: { requiresAuth: true } },
       { path: '/login', component: Empty, meta: { guestOnly: true } },
       { path: '/publica', component: Empty },
@@ -39,7 +39,7 @@ describe('auth guard', () => {
   it('does not add a redirect when the destination is the home page', async () => {
     const router = setup(session(false))
 
-    await router.push('/')
+    await router.push('/cambiar')
 
     expect(router.currentRoute.value.fullPath).toBe('/login')
   })
@@ -102,6 +102,6 @@ describe('safeRedirect', () => {
     ['a repeated parameter', ['/a', '/b']],
     ['no value', undefined],
   ])('falls back to the home page for %s', (_label, value) => {
-    expect(safeRedirect(value)).toBe('/')
+    expect(safeRedirect(value)).toBe('/cambiar')
   })
 })

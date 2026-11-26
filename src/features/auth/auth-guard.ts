@@ -1,7 +1,8 @@
 import type { NavigationGuardWithThis, RouteLocationRaw } from 'vue-router'
 
 export const LOGIN_PATH = '/login'
-export const HOME_PATH = '/'
+/** Where a logged-in user lands by default. */
+export const HOME_PATH = '/cambiar'
 
 /** What the guard needs from the session. */
 export interface GuardSession {

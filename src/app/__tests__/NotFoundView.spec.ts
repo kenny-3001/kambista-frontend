@@ -1,33 +1,24 @@
-import { flushPromises, mount } from '@vue/test-utils'
-import { describe, expect, it } from 'vitest'
-import { createMemoryHistory } from 'vue-router'
+import { enableAutoUnmount } from '@vue/test-utils'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import App from '../App.vue'
-import { createAppRouter } from '../router'
-
-async function renderAt(path: string) {
-  const router = createAppRouter(createMemoryHistory(), {
-    isAuthenticated: false,
-    restore: async () => {},
-  })
-  await router.push(path)
-  await router.isReady()
-  const wrapper = mount(App, { global: { plugins: [router] } })
-  // Views are lazy-loaded; let them resolve before asserting.
-  await flushPromises()
-  return wrapper
-}
+import { renderApp } from '@/__tests__/render-app'
 
 describe('unknown routes', () => {
+  enableAutoUnmount(afterEach)
+
+  beforeEach(() => {
+    localStorage.clear()
+  })
+
   it('show the not found page with a way back', async () => {
-    const wrapper = await renderAt('/no-existe')
+    const { wrapper } = await renderApp('/no-existe')
 
     expect(wrapper.get('h1').text()).toBe('Página no encontrada')
     expect(wrapper.get('a').attributes('href')).toBe('/')
   })
 
   it('name the page in the browser tab', async () => {
-    await renderAt('/no-existe')
+    await renderApp('/no-existe')
 
     expect(document.title).toBe('Página no encontrada · Kambista')
   })
