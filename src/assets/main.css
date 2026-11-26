@@ -9,6 +9,10 @@
 
   --color-canvas: #f5f6f8;
   --color-surface: #ffffff;
+  /** Read-only fields and table headers. */
+  --color-surface-muted: #fafbfc;
+  /** Placeholder blocks while content loads. */
+  --color-skeleton: #e9ecf0;
   --color-ink: #14181f;
   --color-muted: #5a6270;
   --color-line: #dde1e7;

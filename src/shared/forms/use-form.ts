@@ -86,6 +86,14 @@ export function useForm<F extends TextFields<F>>(
     }
   }
 
+  /** Back to a clean form (no errors shown), optionally keeping some values. */
+  function reset(keep: Partial<F> = {}): void {
+    Object.assign(values, { ...initial, ...keep })
+    submitted.value = false
+    clientErrors.value = {}
+    serverErrors.value = {}
+  }
+
   return {
     values,
     errors,
@@ -94,5 +102,6 @@ export function useForm<F extends TextFields<F>>(
     setServerError,
     firstInvalidField,
     focusFirstInvalid,
+    reset,
   }
 }

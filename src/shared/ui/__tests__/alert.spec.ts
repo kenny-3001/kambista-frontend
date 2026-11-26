@@ -11,8 +11,11 @@ describe('toFormAlert', () => {
     })
   })
 
-  it('treats having to wait as a warning', () => {
-    expect(toFormAlert(new ApiError(429, 'TOO_MANY_LOGIN_ATTEMPTS', 'Espera'))).toEqual({
+  it.each([
+    [429, 'TOO_MANY_LOGIN_ATTEMPTS'],
+    [503, 'EXCHANGE_RATE_NOT_AVAILABLE'],
+  ])('treats having to wait (%i) as a warning', (status, code) => {
+    expect(toFormAlert(new ApiError(status, code, 'Espera'))).toEqual({
       tone: 'warning',
       message: 'Espera',
     })

@@ -63,6 +63,19 @@ describe('useForm', () => {
     expect(form.errors.value).toEqual({})
   })
 
+  it('resets to a clean form, keeping the values asked for', async () => {
+    const form = setup()
+    form.values.name = 'Juan'
+    form.validateAll()
+    form.setServerError('name', 'Error del servidor')
+
+    form.reset({ email: 'juan@example.com' })
+    await nextTick()
+
+    expect({ ...form.values }).toEqual({ name: '', email: 'juan@example.com' })
+    expect(form.errors.value).toEqual({})
+  })
+
   it('places the field errors of the server on its own fields only', () => {
     const form = setup()
     const error = new ApiError(400, 'VALIDATION_ERROR', 'Datos inválidos', [

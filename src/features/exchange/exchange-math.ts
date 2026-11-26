@@ -1,0 +1,45 @@
+import Decimal from 'decimal.js'
+
+import type { Currency } from '@/shared/money/currency'
+
+export const AMOUNT_MAX_DECIMALS = 2
+export const AMOUNT_MAX = new Decimal('9999999.99')
+
+export interface RatePrices {
+  /** Price at which USD is bought (`compra`): used for PEN → USD. */
+  buy: number
+  /** Price at which USD is sold (`venta`): used for USD → PEN. */
+  sell: number
+}
+
+const AMOUNT_FORMAT = /^(?:\d+(?:\.\d*)?|\.\d+)$/
+
+/**
+ * The amount as typed, ready to parse: spaces removed and a single comma
+ * read as the decimal separator ("100,50" → "100.50"). Returns null when it
+ * is not a plain positive number.
+ */
+export function normalizeAmount(raw: string): string | null {
+  let value = raw.trim()
+  if (value.includes(',') && !value.includes('.') && value.split(',').length === 2) {
+    value = value.replace(',', '.')
+  }
+  return AMOUNT_FORMAT.test(value) ? value : null
+}
+
+/** USD → PEN uses the sell price; PEN → USD the buy price. */
+export function appliedRate(from: Currency, prices: RatePrices): number {
+  return from === 'USD' ? prices.sell : prices.buy
+}
+
+/**
+ * Same calculation as the API: USD → PEN `amount × sell`, PEN → USD
+ * `amount ÷ buy`, rounded half up to 2 decimals. Decimal arithmetic avoids
+ * floating point surprises (10.05 × 3.5 is 35.175, not 35.17499…).
+ */
+export function convert(amount: string, from: Currency, prices: RatePrices): Decimal {
+  const value = new Decimal(amount)
+  const rate = appliedRate(from, prices)
+  const converted = from === 'USD' ? value.times(rate) : value.dividedBy(rate)
+  return converted.toDecimalPlaces(AMOUNT_MAX_DECIMALS, Decimal.ROUND_HALF_UP)
+}
