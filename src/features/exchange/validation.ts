@@ -7,6 +7,7 @@ import {
   AMOUNT_MAX,
   AMOUNT_MAX_DECIMALS,
   convert,
+  hasAmbiguousComma,
   normalizeAmount,
   type RatePrices,
 } from './exchange-math'
@@ -15,6 +16,8 @@ import {
 export const EXCHANGE_MESSAGES = {
   amountRequired: 'El monto es obligatorio',
   amountNotANumber: 'El monto debe ser un número',
+  amountAmbiguousComma:
+    'Escribe el monto sin separar los miles y con punto decimal, por ejemplo 1500.50',
   amountNotPositive: 'El monto debe ser mayor a cero',
   amountTooManyDecimals: `El monto admite como máximo ${AMOUNT_MAX_DECIMALS} decimales`,
   amountTooLarge: 'El monto no puede superar 9,999,999.99',
@@ -32,6 +35,7 @@ export interface ExchangeForm {
 
 function amountError(form: ExchangeForm, prices: RatePrices | null): string | undefined {
   if (form.monto.trim() === '') return EXCHANGE_MESSAGES.amountRequired
+  if (hasAmbiguousComma(form.monto)) return EXCHANGE_MESSAGES.amountAmbiguousComma
   const normalized = normalizeAmount(form.monto)
   if (normalized === null) return EXCHANGE_MESSAGES.amountNotANumber
 

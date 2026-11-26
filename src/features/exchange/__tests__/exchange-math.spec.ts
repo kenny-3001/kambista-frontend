@@ -42,13 +42,15 @@ describe('normalizeAmount', () => {
     ['100', '100'],
     [' 100.50 ', '100.50'],
     ['100,50', '100.50'],
+    ['100,5', '100.5'],
     ['.5', '.5'],
     ['100.', '100.'],
   ])('reads "%s" as %s', (raw, expected) => {
     expect(normalizeAmount(raw)).toBe(expected)
   })
 
-  it.each(['', 'abc', '-5', '1e3', '1,250.50', '1.2.3', '1,2,3', '10 000'])(
+  // A comma before three digits may be a thousands separator: not guessed.
+  it.each(['', 'abc', '-5', '1e3', '1,250.50', '1.2.3', '1,2,3', '10 000', '1,500', '1,234,567'])(
     'rejects "%s"',
     (raw) => {
       expect(normalizeAmount(raw)).toBeNull()

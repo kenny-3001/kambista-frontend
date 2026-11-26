@@ -46,6 +46,9 @@ describe('validateExchange (rules of the statement)', () => {
 
   it.each([
     ['abc', EXCHANGE_MESSAGES.amountNotANumber],
+    // The app shows "1,500.00": "1,500" could mean 1500 or 1.5.
+    ['1,500', EXCHANGE_MESSAGES.amountAmbiguousComma],
+    ['1,234,567', EXCHANGE_MESSAGES.amountAmbiguousComma],
     ['-5', EXCHANGE_MESSAGES.amountNotANumber],
     ['0', EXCHANGE_MESSAGES.amountNotPositive],
     ['0.00', EXCHANGE_MESSAGES.amountNotPositive],

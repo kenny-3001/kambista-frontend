@@ -13,13 +13,25 @@ export interface RatePrices {
 }
 
 const AMOUNT_FORMAT = /^(?:\d+(?:\.\d*)?|\.\d+)$/
+/** "1,500" or "1,234,567": commas followed by groups of three digits. */
+const THOUSANDS_COMMAS = /^\d+(?:,\d{3})+$/
+
+/**
+ * True when a comma could be either a decimal or a thousands separator.
+ * The app shows amounts as "1,500.00", so "1,500" may well mean 1500, while
+ * a decimal comma would read it as 1.5: such an amount is not guessed.
+ */
+export function hasAmbiguousComma(raw: string): boolean {
+  return THOUSANDS_COMMAS.test(raw.trim())
+}
 
 /**
  * The amount as typed, ready to parse: spaces removed and a single comma
  * read as the decimal separator ("100,50" → "100.50"). Returns null when it
- * is not a plain positive number.
+ * is not a plain positive number, or its comma is ambiguous ("1,500").
  */
 export function normalizeAmount(raw: string): string | null {
+  if (hasAmbiguousComma(raw)) return null
   let value = raw.trim()
   if (value.includes(',') && !value.includes('.') && value.split(',').length === 2) {
     value = value.replace(',', '.')
