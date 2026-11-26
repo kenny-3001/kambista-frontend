@@ -1,0 +1,38 @@
+@import 'tailwindcss';
+
+/*
+ * Design tokens approved in the design proposal. Tailwind turns each one
+ * into utilities: bg-canvas, text-muted, border-line, bg-brand...
+ */
+@theme {
+  --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --color-canvas: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-ink: #14181f;
+  --color-muted: #5a6270;
+  --color-line: #dde1e7;
+  --color-line-strong: #c4cad3;
+
+  --color-brand: #0a6e50;
+  --color-brand-hover: #08573f;
+  --color-brand-soft: #e7f3ee;
+  --color-brand-ink: #0a5640;
+
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-danger-ink: #8a1c12;
+
+  --color-warning-soft: #fff4e0;
+  --color-warning-ink: #7a4800;
+}
+
+@layer base {
+  html {
+    @apply bg-canvas font-sans text-ink antialiased;
+  }
+
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand;
+  }
+}
