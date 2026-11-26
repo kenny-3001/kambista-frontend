@@ -9,8 +9,12 @@ export type TextFields<F> = { [K in keyof F]: string }
 
 /**
  * Form state with the behaviour every form of the app shares: errors appear
- * on submit (or when leaving a filled field), then follow the user's typing;
- * errors reported by the server stay on their field until it is edited.
+ * on submit, then follow the user's typing; errors reported by the server
+ * stay on their field until it is edited.
+ *
+ * Fields are deliberately not checked when the user leaves them: the message
+ * appearing would move the submit button under the pointer between mouse
+ * down and up, and the click would be lost.
  */
 export function useForm<F extends TextFields<F>>(
   initial: F,
@@ -46,14 +50,6 @@ export function useForm<F extends TextFields<F>>(
     submitted.value = true
     clientErrors.value = validate(values)
     return Object.keys(errors.value).length === 0
-  }
-
-  /** On leaving a field: check it once it has content. */
-  function validateField(field: keyof F): void {
-    if (!submitted.value && values[field] === '') {
-      return
-    }
-    clientErrors.value = { ...clientErrors.value, [field]: validate(values)[field] }
   }
 
   /**
@@ -94,7 +90,6 @@ export function useForm<F extends TextFields<F>>(
     values,
     errors,
     validateAll,
-    validateField,
     applyServerErrors,
     setServerError,
     firstInvalidField,

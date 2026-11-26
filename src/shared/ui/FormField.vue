@@ -17,8 +17,6 @@ const props = withDefaults(
   { type: 'text', autocomplete: undefined, error: undefined, hint: undefined, revealable: false },
 )
 
-const emit = defineEmits<{ blur: [] }>()
-
 const revealed = ref(false)
 const inputType = computed(() => (props.revealable && revealed.value ? 'text' : props.type))
 const errorId = computed(() => `${props.id}-error`)
@@ -48,7 +46,6 @@ const describedBy = computed(() =>
             : 'border border-line-strong',
           revealable && 'pr-12',
         ]"
-        @blur="emit('blur')"
       />
       <button
         v-if="revealable"

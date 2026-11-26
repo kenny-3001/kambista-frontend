@@ -85,7 +85,6 @@ async function submit() {
         label="Nombre completo"
         autocomplete="name"
         :error="form.errors.value.nombre"
-        @blur="form.validateField('nombre')"
       />
       <FormField
         :id="fieldIds.email"
@@ -94,7 +93,6 @@ async function submit() {
         type="email"
         autocomplete="email"
         :error="form.errors.value.email"
-        @blur="form.validateField('email')"
       />
       <FormField
         :id="fieldIds.password"
@@ -105,7 +103,6 @@ async function submit() {
         hint="Mínimo 8 caracteres."
         revealable
         :error="form.errors.value.password"
-        @blur="form.validateField('password')"
       />
       <AppButton type="submit" class="mt-1" :loading="submitting">
         {{ submitting ? 'Creando cuenta…' : 'Crear cuenta' }}

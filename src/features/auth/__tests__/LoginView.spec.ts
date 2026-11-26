@@ -64,16 +64,14 @@ describe('LoginView', () => {
     expect(requests).toHaveLength(0)
   })
 
-  it('checks a field when the user leaves it, once it has content', async () => {
+  it('does not show errors when leaving a field, so the button never moves under the pointer', async () => {
     mockApi({})
     const { wrapper } = await renderApp('/login')
 
-    await wrapper.get('#login-password').trigger('blur')
-    expect(wrapper.find('#login-password-error').exists()).toBe(false)
-
     await wrapper.get('#login-email').setValue('juan@')
     await wrapper.get('#login-email').trigger('blur')
-    expect(wrapper.get('#login-email-error').text()).toBe(AUTH_MESSAGES.emailInvalid)
+
+    expect(wrapper.find('#login-email-error').exists()).toBe(false)
   })
 
   it('logs in and goes to the exchange page', async () => {

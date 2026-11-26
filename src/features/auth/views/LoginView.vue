@@ -78,7 +78,6 @@ async function submit() {
         type="email"
         autocomplete="email"
         :error="form.errors.value.email"
-        @blur="form.validateField('email')"
       />
       <FormField
         :id="fieldIds.password"
@@ -88,7 +87,6 @@ async function submit() {
         autocomplete="current-password"
         revealable
         :error="form.errors.value.password"
-        @blur="form.validateField('password')"
       />
       <AppButton type="submit" class="mt-1" :loading="submitting">
         {{ submitting ? 'Ingresando…' : 'Ingresar' }}

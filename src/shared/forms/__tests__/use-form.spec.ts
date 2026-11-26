@@ -46,17 +46,6 @@ describe('useForm', () => {
     expect(form.errors.value).toEqual({ email: 'El email no es válido' })
   })
 
-  it('checks a field on leaving it only once it has content', () => {
-    const form = setup()
-
-    form.validateField('email')
-    expect(form.errors.value).toEqual({})
-
-    form.values.email = 'juan'
-    form.validateField('email')
-    expect(form.errors.value).toEqual({ email: 'El email no es válido' })
-  })
-
   it('keeps a server error on its field until that field is edited', async () => {
     const form = setup()
     form.values.name = 'Juan'

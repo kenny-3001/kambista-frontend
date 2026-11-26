@@ -62,17 +62,15 @@ describe('RegisterView', () => {
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordTooLong)
   })
 
-  it('checks each field when the user leaves it', async () => {
+  it('checks the fields on submit, then as the user types', async () => {
     mockApi({})
     const { wrapper } = await renderApp('/registro')
 
     await wrapper.get('#register-name').setValue('a'.repeat(101))
     await wrapper.get('#register-name').trigger('blur')
-    await wrapper.get('#register-email').setValue('juan')
-    await wrapper.get('#register-email').trigger('blur')
-    await wrapper.get('#register-password').setValue('corta')
-    await wrapper.get('#register-password').trigger('blur')
+    expect(wrapper.find('#register-name-error').exists()).toBe(false)
 
+    await fillAndSubmit(wrapper, 'a'.repeat(101), 'juan', 'corta')
     expect(wrapper.get('#register-name-error').text()).toBe(AUTH_MESSAGES.nameTooLong)
     expect(wrapper.get('#register-email-error').text()).toBe(AUTH_MESSAGES.emailInvalid)
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordTooShort)
@@ -81,6 +79,9 @@ describe('RegisterView', () => {
     expect(wrapper.get('#register-password').attributes('aria-describedby')).toBe(
       'register-password-error',
     )
+
+    await wrapper.get('#register-name').setValue('Juan Pérez')
+    expect(wrapper.find('#register-name-error').exists()).toBe(false)
   })
 
   it('creates the account, logs in and goes to the exchange page', async () => {
