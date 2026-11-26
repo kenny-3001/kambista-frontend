@@ -156,6 +156,46 @@ describe('createHttpClient', () => {
 
       expect(error).toMatchObject({ name: 'AbortError' })
     })
+
+    /** Headers arrived; the body is cut off by the cancellation. */
+    const cutOffBody = (status: number) =>
+      ({
+        ok: status < 400,
+        status,
+        headers: new Headers(),
+        json: () => Promise.reject(new DOMException('The operation was aborted', 'AbortError')),
+      }) as unknown as Response
+
+    it.each([
+      ['a success', 200],
+      ['an error', 500],
+    ])('stays a cancellation when cancelled while the body of %s downloads', async (_l, status) => {
+      const controller = new AbortController()
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>(async () => {
+          controller.abort()
+          return cutOffBody(status)
+        }),
+      )
+
+      const error = await caught(
+        createHttpClient(BASE).get('/transactions/history', { signal: controller.signal }),
+      )
+
+      expect(error).toMatchObject({ name: 'AbortError' })
+    })
+
+    it('still reports an unreadable answer that was not cancelled', async () => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>(async () => cutOffBody(200)),
+      )
+
+      const error = await caught(createHttpClient(BASE).get('/transactions/history'))
+
+      expect(error).toMatchObject({ code: UNEXPECTED_RESPONSE })
+    })
   })
 
   describe('expired access token', () => {

@@ -34,11 +34,14 @@ export function useExchangeRate(api: ExchangeApi = exchangeApi, refreshMs = RATE
       loading.value = true
     }
     try {
-      rate.value = await api.getCurrentRate(own.signal)
+      const current = await api.getCurrentRate(own.signal)
+      // Only the latest request may change what is shown.
+      if (controller !== own) return
+      rate.value = current
       problem.value = null
       refreshFailed.value = false
     } catch (error) {
-      if (isAbort(error)) return
+      if (isAbort(error) || controller !== own) return
       if (rate.value) {
         refreshFailed.value = true
       } else {

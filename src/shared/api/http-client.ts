@@ -73,8 +73,22 @@ export function createHttpClient(baseUrl: string) {
     }
   }
 
-  async function readError(response: Response): Promise<ApiError> {
-    const body: unknown = await response.json().catch(() => null)
+  /**
+   * fetch resolves once the headers arrive; the body comes after. A request
+   * cancelled while its body downloads must still read as cancelled, not as
+   * an unreadable answer.
+   */
+  function rethrowIfAborted(error: unknown, signal: AbortSignal | undefined): void {
+    if (signal?.aborted) {
+      throw error
+    }
+  }
+
+  async function readError(response: Response, signal?: AbortSignal): Promise<ApiError> {
+    const body: unknown = await response.json().catch((error: unknown) => {
+      rethrowIfAborted(error, signal)
+      return null
+    })
     return toApiError(response.status, body, response.headers.get('Retry-After'))
   }
 
@@ -87,7 +101,7 @@ export function createHttpClient(baseUrl: string) {
     let response = await send(method, path, options, session?.getAccessToken() ?? null)
 
     if (session && response.status === 401) {
-      const error = await readError(response)
+      const error = await readError(response, options.signal)
       if (!ACCESS_TOKEN_ERRORS.has(error.code)) {
         throw error
       }
@@ -100,19 +114,20 @@ export function createHttpClient(baseUrl: string) {
       response = await send(method, path, options, session.getAccessToken())
       if (response.status === 401) {
         session.onSessionExpired()
-        throw await readError(response)
+        throw await readError(response, options.signal)
       }
     }
 
     if (!response.ok) {
-      throw await readError(response)
+      throw await readError(response, options.signal)
     }
     if (response.status === 204) {
       return { data: undefined as T, headers: response.headers }
     }
     try {
       return { data: (await response.json()) as T, headers: response.headers }
-    } catch {
+    } catch (error) {
+      rethrowIfAborted(error, options.signal)
       throw ApiError.unexpected(response.status)
     }
   }

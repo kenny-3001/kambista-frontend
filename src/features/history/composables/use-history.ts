@@ -37,11 +37,13 @@ export function useHistory(query: () => HistoryQuery, api: HistoryApi = historyA
         { startDate, endDate, userId: userId || undefined, page, limit: HISTORY_PAGE_SIZE },
         own.signal,
       )
+      // Only the latest request may change what is shown.
+      if (controller !== own) return
       items.value = result.items
       total.value = result.total
       problem.value = null
     } catch (error) {
-      if (isAbort(error)) return
+      if (isAbort(error) || controller !== own) return
       // Rows of an earlier query would read as the answer to this one.
       items.value = []
       total.value = 0

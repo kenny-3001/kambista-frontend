@@ -180,6 +180,36 @@ describe('useExchangeRate', () => {
     expect(state.rate.value).toEqual(RATE)
   })
 
+  it('ignores an older request that fails after a newer one answered', async () => {
+    const answers: { resolve: (rate: ExchangeRateDto) => void; reject: (e: unknown) => void }[] = []
+    const { state } = setup(
+      () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+    )
+
+    const retry = state.reload()
+    answers[1]?.resolve(RATE)
+    await retry
+    answers[0]?.reject(ApiError.network())
+    await flushPromises()
+
+    expect(state.rate.value).toEqual(RATE)
+    expect(state.refreshFailed.value).toBe(false)
+  })
+
+  it('keeps the newest rate when an older request answers late', async () => {
+    const answers: ((rate: ExchangeRateDto) => void)[] = []
+    const { state } = setup(() => new Promise((resolve) => answers.push(resolve)))
+    const newer = { ...RATE, venta: 3.51, actualizadoEn: '2026-11-26T13:00:30.000Z' }
+
+    const retry = state.reload()
+    answers[1]?.(newer)
+    await retry
+    answers[0]?.(RATE)
+    await flushPromises()
+
+    expect(state.rate.value).toEqual(newer)
+  })
+
   it('ignores a request it cancelled itself', async () => {
     const { state } = setup(
       (signal) =>

@@ -77,6 +77,39 @@ describe('useHistory', () => {
     expect(state.total.value).toBe(11)
   })
 
+  it('ignores an older request that fails after a newer one answered', async () => {
+    const answers: { resolve: (page: HistoryPage) => void; reject: (error: unknown) => void }[] = []
+    const { query, state } = setup(
+      () => new Promise((resolve, reject) => answers.push({ resolve, reject })),
+    )
+
+    query.value = { ...query.value, page: 2 }
+    await flushPromises()
+    answers[1]?.resolve({ items: [TX], total: 11 })
+    await flushPromises()
+    // The first request was not cancelled in time and fails late.
+    answers[0]?.reject(ApiError.unexpected(200))
+    await flushPromises()
+
+    expect(state.problem.value).toBeNull()
+    expect(state.items.value).toEqual([TX])
+  })
+
+  it('ignores an older request that answers after a newer one', async () => {
+    const answers: ((page: HistoryPage) => void)[] = []
+    const { query, state } = setup(() => new Promise((resolve) => answers.push(resolve)))
+
+    query.value = { ...query.value, page: 2 }
+    await flushPromises()
+    answers[1]?.({ items: [TX], total: 11 })
+    await flushPromises()
+    answers[0]?.({ items: [], total: 0 })
+    await flushPromises()
+
+    expect(state.items.value).toEqual([TX])
+    expect(state.total.value).toBe(11)
+  })
+
   it('does not reload for a query that asks for the same thing', async () => {
     const { api, query } = setup(async () => ({ items: [], total: 0 }))
     await flushPromises()
