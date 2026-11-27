@@ -106,3 +106,10 @@ npm test
 ```
 
 Las pruebas de componentes montan la aplicación completa (router, guards, sesión y cliente HTTP reales) y simulan solo la API, así que cubren flujos como "la sesión expira y el usuario vuelve a la página donde estaba".
+
+## Tema claro y oscuro, animaciones y marca
+
+- **Claro y oscuro.** El botón del encabezado (sol/luna) alterna entre ambos. Sin elección guardada, la app sigue el tema del sistema y lo acompaña si cambia. La elección se recuerda en `localStorage` (si el navegador lo bloquea, igual funciona en esa visita). Un script en `index.html` fija el tema antes del primer pintado, así que nunca parpadea en blanco. Los colores son variables CSS (`src/assets/main.css`): el tema oscuro solo redefine los mismos nombres, por lo que ningún componente sabe qué tema está activo.
+- **Animaciones.** Entrada suave de páginas y tarjetas, resaltado cuando cambia el tipo de cambio en vivo, esqueletos con brillo mientras carga, filas del historial que aparecen en cascada y botones con respuesta al pulsar. Con `prefers-reduced-motion` activado, todas se desactivan.
+- **Marca.** El logo está en `public/` (ícono y texto, con una versión blanca para el tema oscuro). La paleta sale de los colores del logo: turquesa a azul para los acentos y un verde azulado más profundo para botones y enlaces, con contraste suficiente para texto blanco.
+- **Selector de usuario (admin).** En el historial, el admin busca a la persona por nombre o email (combobox accesible, con teclado y lector de pantalla) en lugar de pegar un ID. Usa `GET /v1/users`, un endpoint extra del backend solo para el rol `admin`.
