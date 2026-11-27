@@ -17,6 +17,12 @@ const ALL = Array.from({ length: 23 }, (_, i) => ({
   fecha: new Date(Date.UTC(2026, 10, 26, 13 - i)).toISOString(),
 }))
 
+/** What GET /users answers to the admin's picker. */
+const USERS = [
+  { id: 'u2', nombre: 'Ana Torres', email: 'ana@example.com', rol: 'user' },
+  { id: 'u3', nombre: 'Luis Rojas', email: 'luis@example.com', rol: 'user' },
+]
+
 type Handler = (request: RecordedRequest) => Response | Promise<Response>
 
 /** Pages through ALL like the API does, total in X-Total-Count. */
@@ -34,6 +40,13 @@ async function renderHistory(
   const api = mockApi({
     'POST /auth/login': () => json(200, apiSession({ ...API_USER, rol: admin ? 'admin' : 'user' })),
     'GET /transactions/history': history,
+    'GET /users': ({ url }) => {
+      const term = (url.searchParams.get('search') ?? '').toLowerCase()
+      return json(
+        200,
+        USERS.filter((u) => `${u.nombre} ${u.email}`.toLowerCase().includes(term)),
+      )
+    },
   })
   const app = await renderApp('/login')
   await app.session.login('juan@example.com', 'MiClave2024')
@@ -295,15 +308,18 @@ describe('HistoryView', () => {
   })
 
   describe('for an admin', () => {
-    it("reads another user's history by id", async () => {
+    it("reads another user's history, picking them by name", async () => {
       const { wrapper, router, lastRequest } = await renderHistory('/historial', { admin: true })
 
-      await wrapper.get('#history-user').setValue('  u2  ')
+      await wrapper.get('#history-user').setValue('ana')
+      await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      await wrapper.get('[role="option"]').trigger('click')
       await search(wrapper)
 
       expect(lastRequest()).toMatchObject({ userId: 'u2', page: '1' })
       expect(router.currentRoute.value.query.userId).toBe('u2')
-      expect(wrapper.text()).toContain('Historial del usuario u2')
+      expect(wrapper.text()).toContain('Historial del usuario Ana Torres')
+      expect(wrapper.text()).toContain('ana@example.com')
     })
 
     it('reads their own history while the field is empty', async () => {

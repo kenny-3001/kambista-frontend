@@ -11,6 +11,7 @@ import HistoryFilters from '../components/HistoryFilters.vue'
 import HistoryPagination from '../components/HistoryPagination.vue'
 import HistoryTable from '../components/HistoryTable.vue'
 import { HISTORY_PAGE_SIZE, useHistory } from '../composables/use-history'
+import { knownUser } from '../known-users'
 import {
   historyQueryKey,
   readHistoryQuery,
@@ -87,6 +88,10 @@ const announcement = computed(() => {
     : 'No hay operaciones en este rango'
 })
 
+/** The person being viewed: name and email once picked, else just the code. */
+const viewedUser = computed(() => knownUser(query.value.userId))
+const viewedLabel = computed(() => viewedUser.value?.nombre ?? query.value.userId)
+
 const range = computed(
   () => `${formatCalendarDate(query.value.startDate)} y ${formatCalendarDate(query.value.endDate)}`,
 )
@@ -113,17 +118,18 @@ const range = computed(
     <section
       aria-labelledby="history-results-title"
       :aria-busy="loading"
-      class="overflow-hidden rounded-xl border border-line bg-surface"
+      class="card animate-rise overflow-hidden [animation-delay:90ms]"
     >
       <h2 id="history-results-title" class="sr-only">
-        {{ query.userId ? `Operaciones del usuario ${query.userId}` : 'Operaciones' }}
+        {{ query.userId ? `Operaciones del usuario ${viewedLabel}` : 'Operaciones' }}
       </h2>
       <p
         v-if="query.userId"
         class="border-b border-line bg-surface-muted px-4 py-2.5 text-[13px] text-muted lg:px-5"
       >
         Historial del usuario
-        <span class="font-medium break-all text-ink">{{ query.userId }}</span>
+        <span class="font-medium break-all text-ink">{{ viewedLabel }}</span>
+        <span v-if="viewedUser" class="break-all"> · {{ viewedUser.email }}</span>
       </p>
 
       <div v-if="problem" class="flex flex-col items-start gap-3 p-4 sm:p-5">
@@ -137,12 +143,12 @@ const range = computed(
         class="flex flex-col gap-3 p-4 lg:p-5"
       >
         <span class="sr-only">Cargando operaciones…</span>
-        <div v-for="row in 5" :key="row" class="h-5 rounded bg-skeleton" aria-hidden="true" />
+        <div v-for="row in 5" :key="row" class="skeleton h-5 rounded" aria-hidden="true" />
       </div>
 
       <div
         v-else-if="items.length === 0"
-        class="flex flex-col items-center gap-2 px-4 py-12 text-center"
+        class="flex animate-fade flex-col items-center gap-2 px-4 py-12 text-center"
       >
         <p class="font-semibold">No hay operaciones en este rango</p>
         <p v-if="query.userId" class="max-w-md text-sm text-muted">

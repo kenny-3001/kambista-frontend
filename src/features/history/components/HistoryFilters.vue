@@ -8,6 +8,7 @@ import FormField from '@/shared/ui/FormField.vue'
 import { RANGE_SHORTCUTS, type RangeShortcut } from '../history-range'
 import type { HistoryQuery } from '../history-query'
 import { validateHistoryFilters, type HistoryFilters } from '../validation'
+import UserPicker from './UserPicker.vue'
 
 const props = defineProps<{
   /** What the page shows now. */
@@ -61,7 +62,7 @@ function applyShortcut(shortcut: RangeShortcut) {
   <form
     aria-label="Filtros"
     novalidate
-    class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5"
+    class="card flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5"
     @submit.prevent="submit"
   >
     <div class="grid grid-cols-2 gap-3 sm:contents">
@@ -101,13 +102,12 @@ function applyShortcut(shortcut: RangeShortcut) {
       </button>
     </div>
 
-    <FormField
+    <UserPicker
       v-if="canChooseUser"
       :id="fieldIds.userId"
       v-model="form.values.userId"
-      class="sm:min-w-56 sm:flex-1"
-      label="ID de usuario (opcional)"
-      autocomplete="off"
+      class="sm:min-w-64 sm:flex-1"
+      label="Usuario (opcional)"
       hint="Vacío: ves tu propio historial."
       :error="form.errors.value.userId"
     />
