@@ -6,7 +6,7 @@ Stack: Vue 3, Vite, TypeScript (estricto), Vue Router, Pinia, Tailwind CSS, deci
 
 ## Funcionalidades
 
-- **Registro e inicio de sesión**, con los mismos mensajes de validación que la API y sus errores mostrados en el campo que corresponde (email ya registrado, credenciales incorrectas, bloqueo temporal tras varios intentos fallidos con los minutos a esperar).
+- **Registro e inicio de sesión**, con los mismos mensajes de validación que la API y sus errores mostrados en el campo que corresponde (email ya registrado, credenciales incorrectas, bloqueo temporal tras varios intentos fallidos con los minutos a esperar). Al registrarse, la contraseña se escribe dos veces y una lista muestra, mientras se escribe, qué requisitos ya cumple: al menos 8 caracteres, una letra y un número, las mismas reglas que exige la API.
 - **Cambio de divisas** USD ↔ PEN con el tipo de cambio vigente, que se actualiza cada 30 segundos. Mientras se escribe se muestra el monto estimado, el tipo aplicado (resaltado también en la tarjeta del tipo de cambio) y el cálculo. Antes de registrar, un resumen pide confirmar la operación.
 - **Historial** por rango de fechas, con atajos (Hoy, Últimos 7 días, Este mes) y paginación. Un encabezado indica de quién son las operaciones, cuántas hay y el rango. El administrador puede consultar el historial de otro usuario, buscándolo por nombre o email.
 - **Sesión**: se renueva sola mientras se usa la aplicación; si expira, se vuelve al login con un aviso y, al entrar de nuevo, a la página donde estaba.

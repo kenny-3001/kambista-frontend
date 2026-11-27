@@ -13,8 +13,17 @@ const props = withDefaults(
     hint?: string
     /** Adds a button to show or hide a password. */
     revealable?: boolean
+    /** Another element that describes the field, such as a list of rules. */
+    describedBy?: string
   }>(),
-  { type: 'text', autocomplete: undefined, error: undefined, hint: undefined, revealable: false },
+  {
+    type: 'text',
+    autocomplete: undefined,
+    error: undefined,
+    hint: undefined,
+    revealable: false,
+    describedBy: undefined,
+  },
 )
 
 const revealed = ref(false)
@@ -22,8 +31,11 @@ const inputType = computed(() => (props.revealable && revealed.value ? 'text' : 
 const errorId = computed(() => `${props.id}-error`)
 const hintId = computed(() => `${props.id}-hint`)
 // The error replaces the hint, and screen readers read it with the field.
-const describedBy = computed(() =>
-  props.error ? errorId.value : props.hint ? hintId.value : undefined,
+const ariaDescribedBy = computed(
+  () =>
+    [props.error ? errorId.value : props.hint ? hintId.value : undefined, props.describedBy]
+      .filter(Boolean)
+      .join(' ') || undefined,
 )
 </script>
 
@@ -37,7 +49,7 @@ const describedBy = computed(() =>
         :type="inputType"
         :autocomplete="autocomplete"
         :aria-invalid="error ? 'true' : undefined"
-        :aria-describedby="describedBy"
+        :aria-describedby="ariaDescribedBy"
         :class="[
           'h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink hover:border-muted',
           // The focus ring turns red too, so an invalid field never looks fine.

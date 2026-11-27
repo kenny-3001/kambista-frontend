@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { AUTH_MESSAGES, validateLogin, validateRegister } from '../validation'
+import { AUTH_MESSAGES, passwordRequirements, validateLogin, validateRegister } from '../validation'
 
 describe('validateLogin', () => {
   it('accepts a complete form', () => {
@@ -23,17 +23,25 @@ describe('validateLogin', () => {
 })
 
 describe('validateRegister', () => {
-  const valid = { nombre: 'Juan Pérez', email: 'juan@example.com', password: 'MiClave2024' }
+  const valid = {
+    nombre: 'Juan Pérez',
+    email: 'juan@example.com',
+    password: 'MiClave2024',
+    confirmacion: 'MiClave2024',
+  }
+  /** A valid form with this password, typed the same twice. */
+  const withPassword = (password: string) => ({ ...valid, password, confirmacion: password })
 
   it('accepts a complete form', () => {
     expect(validateRegister(valid)).toEqual({})
   })
 
   it('requires every field', () => {
-    expect(validateRegister({ nombre: ' ', email: '', password: '' })).toEqual({
+    expect(validateRegister({ nombre: ' ', email: '', password: '', confirmacion: '' })).toEqual({
       nombre: AUTH_MESSAGES.nameRequired,
       email: AUTH_MESSAGES.emailRequired,
       password: AUTH_MESSAGES.passwordRequired,
+      confirmacion: AUTH_MESSAGES.confirmationRequired,
     })
   })
 
@@ -44,18 +52,48 @@ describe('validateRegister', () => {
     )
   })
 
-  it('asks for at least 8 characters in the password', () => {
-    expect(validateRegister({ ...valid, password: '1234567' }).password).toBe(
-      AUTH_MESSAGES.passwordTooShort,
-    )
-    expect(validateRegister({ ...valid, password: '12345678' })).toEqual({})
+  it.each([
+    ['fewer than 8 characters', 'abc1234', AUTH_MESSAGES.passwordTooShort],
+    ['no letter', '12345678', AUTH_MESSAGES.passwordNoLetter],
+    ['no number', 'contraseña', AUTH_MESSAGES.passwordNoDigit],
+  ])('rejects a password with %s, as the server does', (_label, password, message) => {
+    expect(validateRegister(withPassword(password)).password).toBe(message)
+  })
+
+  it('accepts the example password of the statement, with ñ as a letter', () => {
+    expect(validateRegister(withPassword('contraseña123'))).toEqual({})
+    expect(validateRegister(withPassword('ñññññññ1'))).toEqual({})
   })
 
   it('counts the password limit in bytes, as the server does', () => {
-    expect(validateRegister({ ...valid, password: 'a'.repeat(72) })).toEqual({})
-    // 40 characters, but ñ takes 2 bytes: 80 bytes.
-    expect(validateRegister({ ...valid, password: 'ñ'.repeat(40) }).password).toBe(
+    expect(validateRegister(withPassword('a'.repeat(71) + '1'))).toEqual({})
+    // 41 characters, but ñ takes 2 bytes: 81 bytes.
+    expect(validateRegister(withPassword('ñ'.repeat(40) + '1')).password).toBe(
       AUTH_MESSAGES.passwordTooLong,
     )
+  })
+
+  it('asks to type the password twice, the same', () => {
+    expect(validateRegister({ ...valid, confirmacion: '' }).confirmacion).toBe(
+      AUTH_MESSAGES.confirmationRequired,
+    )
+    expect(validateRegister({ ...valid, confirmacion: 'MiClave2025' }).confirmacion).toBe(
+      AUTH_MESSAGES.confirmationMismatch,
+    )
+  })
+})
+
+describe('passwordRequirements', () => {
+  const met = (password: string) =>
+    passwordRequirements(password)
+      .filter((rule) => rule.met)
+      .map((rule) => rule.id)
+
+  it('ticks each rule as it is met', () => {
+    expect(met('')).toEqual([])
+    expect(met('abc')).toEqual(['letter'])
+    expect(met('abc1')).toEqual(['letter', 'digit'])
+    expect(met('abcdefg1')).toEqual(['length', 'letter', 'digit'])
+    expect(met('12345678')).toEqual(['length', 'digit'])
   })
 })

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 
 import { isApiError } from '@/shared/api/api-error'
@@ -13,17 +13,29 @@ import { authApi } from '../api/auth-api'
 import { HOME_PATH, LOGIN_PATH } from '../auth-guard'
 import AuthLayout from '../components/AuthLayout.vue'
 import { useSessionStore } from '../stores/session'
-import { validateRegister, type RegisterForm } from '../validation'
+import { passwordRequirements, validateRegister, type RegisterForm } from '../validation'
 
 const session = useSessionStore()
 const router = useRouter()
 
-const form = useForm<RegisterForm>({ nombre: '', email: '', password: '' }, validateRegister)
+const form = useForm<RegisterForm>(
+  { nombre: '', email: '', password: '', confirmacion: '' },
+  validateRegister,
+)
 const fieldIds: Record<keyof RegisterForm, string> = {
   nombre: 'register-name',
   email: 'register-email',
   password: 'register-password',
+  confirmacion: 'register-password-confirm',
 }
+
+/**
+ * The rules, ticked off while typing. Always on screen and of fixed height,
+ * so nothing moves under the pointer; once the form was sent with an
+ * invalid password, the ones still missing turn red.
+ */
+const requirements = computed(() => passwordRequirements(form.values.password))
+const showMissing = computed(() => Boolean(form.errors.value.password))
 const failure = ref<FormAlert | null>(null)
 const submitting = ref(false)
 
@@ -94,15 +106,56 @@ async function submit() {
         autocomplete="email"
         :error="form.errors.value.email"
       />
+      <div class="flex flex-col gap-2">
+        <FormField
+          :id="fieldIds.password"
+          v-model="form.values.password"
+          label="Contraseña"
+          type="password"
+          autocomplete="new-password"
+          revealable
+          described-by="register-password-rules"
+          :error="form.errors.value.password"
+        />
+        <ul id="register-password-rules" class="flex flex-col gap-1 text-[13px]">
+          <li
+            v-for="rule in requirements"
+            :key="rule.id"
+            :data-met="rule.met || undefined"
+            class="flex items-center gap-2 transition-colors duration-200"
+            :class="rule.met ? 'text-brand-ink' : showMissing ? 'text-danger' : 'text-muted'"
+          >
+            <span
+              class="flex size-4 flex-none items-center justify-center rounded-full transition-colors duration-200"
+              :class="rule.met ? 'bg-brand text-on-brand' : 'border border-current'"
+              aria-hidden="true"
+            >
+              <svg
+                v-if="rule.met"
+                class="size-3"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="3"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              >
+                <path d="M5 12.5l4.5 4.5L19 7.5" />
+              </svg>
+            </span>
+            {{ rule.label }}
+            <span class="sr-only">{{ rule.met ? '(cumplido)' : '(pendiente)' }}</span>
+          </li>
+        </ul>
+      </div>
       <FormField
-        :id="fieldIds.password"
-        v-model="form.values.password"
-        label="Contraseña"
+        :id="fieldIds.confirmacion"
+        v-model="form.values.confirmacion"
+        label="Confirmar contraseña"
         type="password"
         autocomplete="new-password"
-        hint="Mínimo 8 caracteres."
         revealable
-        :error="form.errors.value.password"
+        :error="form.errors.value.confirmacion"
       />
       <AppButton type="submit" class="mt-1" :loading="submitting">
         {{ submitting ? 'Creando cuenta…' : 'Crear cuenta' }}

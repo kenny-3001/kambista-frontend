@@ -8,10 +8,17 @@ import { AUTH_MESSAGES } from '../validation'
 
 type Wrapper = Awaited<ReturnType<typeof renderApp>>['wrapper']
 
-async function fillAndSubmit(wrapper: Wrapper, nombre: string, email: string, password: string) {
+async function fillAndSubmit(
+  wrapper: Wrapper,
+  nombre: string,
+  email: string,
+  password: string,
+  confirmacion = password,
+) {
   await wrapper.get('#register-name').setValue(nombre)
   await wrapper.get('#register-email').setValue(email)
   await wrapper.get('#register-password').setValue(password)
+  await wrapper.get('#register-password-confirm').setValue(confirmacion)
   await wrapper.get('form').trigger('submit')
   await flushPromises()
 }
@@ -29,12 +36,75 @@ describe('RegisterView', () => {
     vi.unstubAllGlobals()
   })
 
-  it('shows the password rule before the user types', async () => {
+  const rules = (wrapper: Wrapper) =>
+    wrapper.findAll('#register-password-rules li').map((rule) => ({
+      text: rule.text(),
+      met: rule.attributes('data-met') !== undefined,
+    }))
+
+  it('lists the password rules before the user types, read with the field', async () => {
     mockApi({})
     const { wrapper } = await renderApp('/registro')
 
     expect(wrapper.get('h1').text()).toBe('Crear cuenta')
-    expect(wrapper.get('#register-password-hint').text()).toBe('Mínimo 8 caracteres.')
+    expect(rules(wrapper)).toEqual([
+      { text: 'Al menos 8 caracteres (pendiente)', met: false },
+      { text: 'Al menos una letra (pendiente)', met: false },
+      { text: 'Al menos un número (pendiente)', met: false },
+    ])
+    expect(wrapper.get('#register-password').attributes('aria-describedby')).toBe(
+      'register-password-rules',
+    )
+  })
+
+  it('ticks off each rule while the password is typed', async () => {
+    mockApi({})
+    const { wrapper } = await renderApp('/registro')
+
+    await wrapper.get('#register-password').setValue('clave')
+    expect(rules(wrapper).map((rule) => rule.met)).toEqual([false, true, false])
+
+    await wrapper.get('#register-password').setValue('clave2024')
+    expect(rules(wrapper)).toEqual([
+      { text: 'Al menos 8 caracteres (cumplido)', met: true },
+      { text: 'Al menos una letra (cumplido)', met: true },
+      { text: 'Al menos un número (cumplido)', met: true },
+    ])
+  })
+
+  it('marks in red the rules still missing once the form was sent', async () => {
+    mockApi({})
+    const { wrapper } = await renderApp('/registro')
+    const inRed = () =>
+      wrapper
+        .findAll('#register-password-rules li')
+        .map((rule) => rule.classes().includes('text-danger'))
+
+    await wrapper.get('#register-password').setValue('clave')
+    expect(inRed()).toEqual([false, false, false])
+
+    await fillAndSubmit(wrapper, 'Juan Pérez', 'juan@example.com', 'clave')
+
+    expect(inRed()).toEqual([true, false, true])
+  })
+
+  it('asks for the password twice and says when they differ', async () => {
+    const { requests } = mockApi({})
+    const { wrapper } = await renderApp('/registro')
+
+    await fillAndSubmit(wrapper, 'Juan Pérez', 'juan@example.com', 'MiClave2024', 'MiClave2025')
+
+    expect(wrapper.get('label[for="register-password-confirm"]').text()).toBe(
+      'Confirmar contraseña',
+    )
+    expect(wrapper.get('#register-password-confirm-error').text()).toBe(
+      AUTH_MESSAGES.confirmationMismatch,
+    )
+    expect(document.activeElement?.id).toBe('register-password-confirm')
+    expect(requests).toHaveLength(0)
+
+    await wrapper.get('#register-password-confirm').setValue('MiClave2024')
+    expect(wrapper.find('#register-password-confirm-error').exists()).toBe(false)
   })
 
   it('points out every empty field without calling the API', async () => {
@@ -47,6 +117,9 @@ describe('RegisterView', () => {
     expect(wrapper.get('#register-name-error').text()).toBe(AUTH_MESSAGES.nameRequired)
     expect(wrapper.get('#register-email-error').text()).toBe(AUTH_MESSAGES.emailRequired)
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordRequired)
+    expect(wrapper.get('#register-password-confirm-error').text()).toBe(
+      AUTH_MESSAGES.confirmationRequired,
+    )
     expect(document.activeElement?.id).toBe('register-name')
     expect(requests).toHaveLength(0)
   })
@@ -58,7 +131,13 @@ describe('RegisterView', () => {
     await fillAndSubmit(wrapper, 'Juan Pérez', 'juan@example.com', 'corta')
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordTooShort)
 
-    await wrapper.get('#register-password').setValue('ñ'.repeat(40))
+    await wrapper.get('#register-password').setValue('12345678')
+    expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordNoLetter)
+
+    await wrapper.get('#register-password').setValue('contraseña')
+    expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordNoDigit)
+
+    await wrapper.get('#register-password').setValue('ñ'.repeat(40) + '1')
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordTooLong)
   })
 
@@ -74,10 +153,9 @@ describe('RegisterView', () => {
     expect(wrapper.get('#register-name-error').text()).toBe(AUTH_MESSAGES.nameTooLong)
     expect(wrapper.get('#register-email-error').text()).toBe(AUTH_MESSAGES.emailInvalid)
     expect(wrapper.get('#register-password-error').text()).toBe(AUTH_MESSAGES.passwordTooShort)
-    // The error replaces the hint, and is what screen readers announce.
-    expect(wrapper.find('#register-password-hint').exists()).toBe(false)
+    // Screen readers announce the error first, then the rules.
     expect(wrapper.get('#register-password').attributes('aria-describedby')).toBe(
-      'register-password-error',
+      'register-password-error register-password-rules',
     )
 
     await wrapper.get('#register-name').setValue('Juan Pérez')
