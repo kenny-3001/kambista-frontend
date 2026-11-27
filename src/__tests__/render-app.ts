@@ -9,6 +9,13 @@ import { connectSession } from '@/features/auth/connect-session'
 import { useSessionStore } from '@/features/auth/stores/session'
 import { http } from '@/shared/api/http'
 
+/**
+ * How long a test waits for a page to show up. Pages load on demand, and the
+ * first run after a fresh clone compiles each one then, which can take longer
+ * than the 1 s `vi.waitFor` allows by default.
+ */
+export const PAGE_LOAD = { timeout: 10_000 }
+
 /** A user as the API returns it. */
 export const API_USER = {
   id: 'u1',
@@ -50,7 +57,7 @@ export async function renderApp(path: string) {
    * navigation finishes a little after the click that started it.
    */
   async function waitForRoute(target: string) {
-    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(target))
+    await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe(target), PAGE_LOAD)
     await flushPromises()
   }
 

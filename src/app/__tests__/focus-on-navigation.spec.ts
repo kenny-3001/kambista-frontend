@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { NavigationHookAfter, RouteLocationNormalized, Router } from 'vue-router'
 
 import { json, mockApi } from '@/__tests__/fake-fetch'
-import { apiSession, renderApp } from '@/__tests__/render-app'
+import { PAGE_LOAD, apiSession, renderApp } from '@/__tests__/render-app'
 
 import { focusPageOnNavigation } from '../focus-on-navigation'
 
@@ -58,7 +58,7 @@ describe('focus on navigation', () => {
 
     const link = wrapper.findAll('header a').find((a) => a.text() === 'Historial')!
     await link.trigger('click')
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/historial'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/historial'), PAGE_LOAD)
     await vi.waitFor(() => expect(focusedText()).toBe('Historial'))
 
     // Focusable by script only: the Tab key does not stop on it.

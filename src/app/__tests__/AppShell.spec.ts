@@ -2,7 +2,7 @@ import { enableAutoUnmount } from '@vue/test-utils'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { json, mockApi } from '@/__tests__/fake-fetch'
-import { API_USER, apiSession, renderApp } from '@/__tests__/render-app'
+import { API_USER, PAGE_LOAD, apiSession, renderApp } from '@/__tests__/render-app'
 
 /** Opens the app at `path` with a logged-in user. */
 async function renderLoggedIn(path: string, usuario: object = API_USER) {
@@ -73,7 +73,7 @@ describe('AppShell', () => {
 
     session.expire()
 
-    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/login'))
+    await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/login'), PAGE_LOAD)
     expect(router.currentRoute.value.query.redirect).toBe(page)
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Tu sesión expiró. Inicia sesión nuevamente.',
