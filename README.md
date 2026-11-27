@@ -7,8 +7,8 @@ Stack: Vue 3, Vite, TypeScript (estricto), Vue Router, Pinia, Tailwind CSS, deci
 ## Funcionalidades
 
 - **Registro e inicio de sesión**, con los mismos mensajes de validación que la API y sus errores mostrados en el campo que corresponde (email ya registrado, credenciales incorrectas, bloqueo temporal tras varios intentos fallidos con los minutos a esperar).
-- **Cambio de divisas** USD ↔ PEN con el tipo de cambio vigente, que se actualiza cada 30 segundos. Mientras se escribe se muestra el monto estimado, el tipo aplicado y el cálculo.
-- **Historial** por rango de fechas, con atajos (Hoy, Últimos 7 días, Este mes) y paginación. El administrador puede consultar el historial de otro usuario por su ID.
+- **Cambio de divisas** USD ↔ PEN con el tipo de cambio vigente, que se actualiza cada 30 segundos. Mientras se escribe se muestra el monto estimado, el tipo aplicado (resaltado también en la tarjeta del tipo de cambio) y el cálculo. Antes de registrar, un resumen pide confirmar la operación.
+- **Historial** por rango de fechas, con atajos (Hoy, Últimos 7 días, Este mes) y paginación. Un encabezado indica de quién son las operaciones, cuántas hay y el rango. El administrador puede consultar el historial de otro usuario, buscándolo por nombre o email.
 - **Sesión**: se renueva sola mientras se usa la aplicación; si expira, se vuelve al login con un aviso y, al entrar de nuevo, a la página donde estaba.
 
 ## Requisitos
@@ -84,16 +84,19 @@ Cada funcionalidad agrupa su API, componentes, composables, vistas y pruebas. La
 - Los filtros y la página viven en la URL (`/historial?startDate=…&endDate=…&page=2`): recargar, usar el botón Atrás o compartir el enlace muestra lo mismo.
 - Las fechas son días completos en **hora de Perú**, igual que en la API, sea cual sea la zona horaria del dispositivo. Sin rango elegido se muestran los últimos 7 días.
 - Se piden 10 operaciones por página; el total llega en la cabecera `X-Total-Count`.
-- El campo de usuario solo se muestra al administrador. La API no tiene un endpoint para listar usuarios, así que el administrador necesita el ID del usuario a consultar.
+- El campo de usuario solo se muestra al administrador, que elige a la persona por nombre o email (ver "Selector de usuario" más abajo).
 
 ### Formularios
 
 - Los errores aparecen al enviar y, desde ahí, se actualizan mientras se escribe. No se valida al salir de un campo: el mensaje que aparece desplaza el botón de enviar bajo el puntero y el clic se pierde.
 - Al enviar con errores, el foco va al primer campo inválido.
+- En el formulario de cambio, mientras el monto no permite calcular (más de 2 decimales, más de 9,999,999.99, una coma ambigua o monedas iguales), el motivo aparece en la caja "Recibes", donde iría el estimado. Esa caja tiene alto fijo, así que nada se mueve; el error formal sigue apareciendo al enviar.
+- Al salir del campo, el monto se muestra con separador de miles (`1,500.50`); al volver a editarlo, aparece tal como se escribió.
+- Registrar un cambio son dos pasos: "Continuar" muestra un resumen (envías, recibes y tipo de cambio) y "Confirmar cambio" lo registra. "Editar" o Escape vuelven al formulario, y cambiar cualquier dato descarta el resumen para que nunca muestre montos viejos.
 
 ## Accesibilidad y móvil
 
-- Diseño adaptable desde 320 px de ancho sin desplazamiento horizontal; en móvil el historial se muestra como tarjetas y el tipo de cambio aparece antes del formulario.
+- Diseño adaptable desde 320 px de ancho sin desplazamiento horizontal; en móvil el historial se muestra como tarjetas y el tipo de cambio aparece en una franja compacta, para que el formulario quede a la vista sin desplazarse.
 - Áreas táctiles de al menos 44 px en móvil.
 - Al cambiar de página, el foco pasa al título de la nueva para que los lectores de pantalla la anuncien; cambiar filtros o página del historial no mueve el foco. Un enlace "Saltar al contenido" evita recorrer la cabecera con el teclado.
 - Los errores de cada campo están asociados a él (`aria-invalid`, `aria-describedby`); los avisos se anuncian (`role="alert"` para errores, `role="status"` para el resto) y el resultado de cada búsqueda del historial también.
