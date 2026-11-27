@@ -39,6 +39,13 @@ export function normalizeAmount(raw: string): string | null {
   return AMOUNT_FORMAT.test(value) ? value : null
 }
 
+/** Which SUNAT price an exchange uses; null while the pair is not a valid one. */
+export function appliedSide(from: string, to: string): 'buy' | 'sell' | null {
+  if (from === 'USD' && to === 'PEN') return 'sell'
+  if (from === 'PEN' && to === 'USD') return 'buy'
+  return null
+}
+
 /** USD → PEN uses the sell price; PEN → USD the buy price. */
 export function appliedRate(from: Currency, prices: RatePrices): number {
   return from === 'USD' ? prices.sell : prices.buy

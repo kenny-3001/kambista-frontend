@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { appliedRate, convert, normalizeAmount } from '../exchange-math'
+import { appliedRate, appliedSide, convert, normalizeAmount } from '../exchange-math'
 
 const prices = { buy: 3.733, sell: 3.739 }
 
@@ -34,6 +34,18 @@ describe('appliedRate', () => {
   it('uses the sell price for USD → PEN and the buy price for PEN → USD', () => {
     expect(appliedRate('USD', prices)).toBe(3.739)
     expect(appliedRate('PEN', prices)).toBe(3.733)
+  })
+})
+
+describe('appliedSide', () => {
+  it('names the SUNAT price each direction uses', () => {
+    expect(appliedSide('USD', 'PEN')).toBe('sell')
+    expect(appliedSide('PEN', 'USD')).toBe('buy')
+  })
+
+  it('is null for a pair that cannot be exchanged', () => {
+    expect(appliedSide('USD', 'USD')).toBeNull()
+    expect(appliedSide('USD', '')).toBeNull()
   })
 })
 

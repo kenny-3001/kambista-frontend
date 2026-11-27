@@ -5,10 +5,13 @@ import type { TransactionDto } from '../api/exchange-api'
 import ExchangeForm from '../components/ExchangeForm.vue'
 import LastOperation from '../components/LastOperation.vue'
 import RateCard from '../components/RateCard.vue'
+import RateStrip from '../components/RateStrip.vue'
 import { useExchangeRate } from '../composables/use-exchange-rate'
 
 const { rate, loading, problem, refreshFailed, reload } = useExchangeRate()
 const lastTransaction = ref<TransactionDto | null>(null)
+/** The price the operation being typed uses, highlighted on the rate. */
+const applied = ref<'buy' | 'sell' | null>(null)
 const lastOperation = ref<InstanceType<typeof LastOperation> | null>(null)
 
 /**
@@ -33,22 +36,38 @@ async function showCreated(transaction: TransactionDto) {
       <p class="text-muted">Dólares y soles con el tipo de cambio oficial de SUNAT.</p>
     </div>
 
-    <!-- On phones the rate comes first; on wide screens it sits beside the form. -->
+    <!--
+      Phones: a compact rate band, then the form right away, then the receipt.
+      Wide screens: the form, with the full rate card and the receipt beside it.
+    -->
     <div
-      class="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]"
+      class="grid grid-cols-[minmax(0,1fr)] items-start gap-4 sm:gap-6 lg:grid-cols-[minmax(0,1fr)_400px] lg:grid-rows-[auto_1fr]"
     >
-      <RateCard
-        class="lg:col-start-2 lg:row-start-1"
-        :rate="rate"
-        :loading="loading"
-        :problem="problem"
-        :refresh-failed="refreshFailed"
-        @retry="reload"
-      />
+      <div class="lg:hidden">
+        <RateStrip
+          :rate="rate"
+          :loading="loading"
+          :problem="problem"
+          :refresh-failed="refreshFailed"
+          :applied="applied"
+          @retry="reload"
+        />
+      </div>
+      <div class="hidden lg:col-start-2 lg:row-start-1 lg:block">
+        <RateCard
+          :rate="rate"
+          :loading="loading"
+          :problem="problem"
+          :refresh-failed="refreshFailed"
+          :applied="applied"
+          @retry="reload"
+        />
+      </div>
       <ExchangeForm
         class="lg:col-start-1 lg:row-span-2 lg:row-start-1"
         :rate="rate"
         @created="showCreated"
+        @applied="applied = $event"
       />
       <LastOperation
         v-if="lastTransaction"

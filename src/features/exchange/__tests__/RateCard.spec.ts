@@ -24,14 +24,36 @@ describe('RateCard', () => {
     vi.useRealTimers()
   })
 
-  it('keeps "updated … ago" current between refreshes', async () => {
+  it('keeps "updated … ago" current, second by second, between refreshes', async () => {
+    vi.setSystemTime(new Date('2026-11-26T13:00:02.000Z'))
     const wrapper = mount(RateCard, { props })
-    expect(wrapper.text()).toContain('actualizado hace unos segundos')
+    expect(wrapper.text()).toContain('actualizado justo ahora')
 
-    await vi.advanceTimersByTimeAsync(40_000)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(wrapper.text()).toContain('actualizado hace 12 s')
 
-    expect(wrapper.text()).toContain('actualizado hace 45 s')
+    await vi.advanceTimersByTimeAsync(1_000)
+    expect(wrapper.text()).toContain('actualizado hace 13 s')
     wrapper.unmount()
+  })
+
+  it.each([
+    ['sell', 'Venta'],
+    ['buy', 'Compra'],
+  ] as const)('highlights the %s price when the operation uses it', (applied, label) => {
+    const wrapper = mount(RateCard, { props: { ...props, applied } })
+
+    const highlighted = wrapper.findAll('[data-applied]')
+    expect(highlighted).toHaveLength(1)
+    expect(highlighted[0]!.text()).toContain(label)
+    expect(highlighted[0]!.text()).toContain('Se aplica')
+  })
+
+  it('highlights no price while the operation is not a valid pair', () => {
+    const wrapper = mount(RateCard, { props: { ...props, applied: null } })
+
+    expect(wrapper.find('[data-applied]').exists()).toBe(false)
+    expect(wrapper.text()).not.toContain('Se aplica')
   })
 
   it('says when the shown rate could not be updated', () => {

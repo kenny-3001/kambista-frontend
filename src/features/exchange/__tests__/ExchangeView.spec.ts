@@ -50,9 +50,16 @@ async function renderExchange(overrides: { rate?: Handler; transactions?: Handle
 type Wrapper = Awaited<ReturnType<typeof renderExchange>>['wrapper']
 
 const amountInput = (wrapper: Wrapper) => wrapper.get('#exchange-amount')
-const submit = async (wrapper: Wrapper) => {
+const reviewPanel = (wrapper: Wrapper) => wrapper.find('[aria-labelledby="exchange-review-title"]')
+/** Sends the form once: shows the errors, or the summary to confirm. */
+const review = async (wrapper: Wrapper) => {
   await wrapper.get('form').trigger('submit')
   await flushPromises()
+}
+/** Sends the operation: past the summary when there is one. */
+const submit = async (wrapper: Wrapper) => {
+  await review(wrapper)
+  if (reviewPanel(wrapper).exists()) await review(wrapper)
 }
 const transactionRequests = (requests: RecordedRequest[]) =>
   requests.filter((r) => r.url.pathname.endsWith('/transactions'))
@@ -93,8 +100,8 @@ describe('ExchangeView', () => {
     await amountInput(wrapper).setValue('100')
 
     expect(wrapper.get('output').text()).toBe('349.60')
-    expect(wrapper.get('dl').text()).toContain('Venta 3.496')
-    expect(wrapper.get('dl').text()).toContain('100.00 × 3.496')
+    expect(wrapper.get('form dl').text()).toContain('Venta 3.496')
+    expect(wrapper.get('form dl').text()).toContain('100.00 × 3.496')
   })
 
   it('uses the buy price after swapping the currencies', async () => {
@@ -106,7 +113,7 @@ describe('ExchangeView', () => {
     expect((wrapper.get('#exchange-from').element as HTMLSelectElement).value).toBe('PEN')
     expect((wrapper.get('#exchange-to').element as HTMLSelectElement).value).toBe('USD')
     expect(wrapper.get('output').text()).toBe('143.27')
-    expect(wrapper.get('dl').text()).toContain('500.00 ÷ 3.490')
+    expect(wrapper.get('form dl').text()).toContain('500.00 ÷ 3.490')
   })
 
   it('lets the user pick each currency', async () => {
@@ -205,6 +212,174 @@ describe('ExchangeView', () => {
     expect(wrapper.find('#exchange-amount-error').exists()).toBe(false)
   })
 
+  describe('asks to confirm before registering', () => {
+    it('shows a summary first, without sending anything', async () => {
+      const { wrapper, requests } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+
+      const summary = reviewPanel(wrapper)
+      expect(summary.text()).toContain('Envías$ 100.00')
+      expect(summary.text()).toContain('Recibes (estimado)S/ 349.60')
+      expect(summary.text()).toContain('Tipo de cambioVenta 3.496')
+      expect(document.activeElement?.id).toBe('exchange-review-title')
+      expect(transactionRequests(requests)).toHaveLength(0)
+    })
+
+    it('registers only on the second step', async () => {
+      const { wrapper, requests } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      await review(wrapper)
+
+      expect(transactionRequests(requests)).toHaveLength(1)
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+      // Ready for the next operation.
+      expect(document.activeElement?.id).toBe('exchange-amount')
+    })
+
+    it('goes back to the form with "Editar", keeping what was typed', async () => {
+      const { wrapper, requests } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      const edit = reviewPanel(wrapper)
+        .findAll('button')
+        .find((b) => b.text() === 'Editar')
+      await edit!.trigger('click')
+      await flushPromises()
+
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+      expect(document.activeElement?.id).toBe('exchange-amount')
+      expect((amountInput(wrapper).element as HTMLInputElement).value).toBe('100')
+      expect(transactionRequests(requests)).toHaveLength(0)
+    })
+
+    it('goes back to the form with Escape', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      await reviewPanel(wrapper).trigger('keydown', { key: 'Escape' })
+      await flushPromises()
+
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+    })
+
+    it('drops the summary when something changes, so it never shows stale amounts', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      await amountInput(wrapper).setValue('200')
+
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+      expect(wrapper.get('button[type="submit"]').text()).toBe('Continuar')
+    })
+  })
+
+  describe('explains a missing estimate where the estimate goes', () => {
+    it.each([
+      ['100.555', EXCHANGE_MESSAGES.amountTooManyDecimals],
+      ['10000000', EXCHANGE_MESSAGES.amountTooLarge],
+      ['1,500', EXCHANGE_MESSAGES.amountAmbiguousComma],
+    ])('for %s', async (typed, message) => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue(typed)
+
+      expect(wrapper.get('output').text()).toBe(message)
+      // Not an error yet: nothing below the field, nothing marked invalid.
+      expect(wrapper.find('#exchange-amount-error').exists()).toBe(false)
+      expect(amountInput(wrapper).attributes('aria-invalid')).toBeUndefined()
+    })
+
+    it('for the same currency on both sides', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await wrapper.get('#exchange-to').setValue('USD')
+
+      expect(wrapper.get('output').text()).toBe('Elige monedas distintas')
+    })
+
+    it('but not for a zero that may still become 0.50', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('0')
+
+      expect(wrapper.get('output').text()).toBe('—')
+    })
+
+    it('and leaves it to the field error once the form was sent', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100.555')
+      await submit(wrapper)
+
+      expect(wrapper.get('#exchange-amount-error').text()).toBe(
+        EXCHANGE_MESSAGES.amountTooManyDecimals,
+      )
+      expect(wrapper.get('output').text()).toBe('—')
+    })
+  })
+
+  it('shows the amount with thousands separators once the field is left', async () => {
+    const { wrapper, requests } = await renderExchange()
+    const input = amountInput(wrapper)
+
+    await input.trigger('focus')
+    await input.setValue('1500.5')
+    expect((input.element as HTMLInputElement).value).toBe('1500.5')
+
+    await input.trigger('blur')
+    expect((input.element as HTMLInputElement).value).toBe('1,500.50')
+
+    await input.trigger('focus')
+    expect((input.element as HTMLInputElement).value).toBe('1500.5')
+
+    await submit(wrapper)
+    expect(transactionRequests(requests)[0]?.body).toMatchObject({ monto: 1500.5 })
+  })
+
+  it('keeps an invalid amount as typed, so it can be fixed', async () => {
+    const { wrapper } = await renderExchange()
+    const input = amountInput(wrapper)
+
+    await input.setValue('100.555')
+    await input.trigger('blur')
+
+    expect((input.element as HTMLInputElement).value).toBe('100.555')
+  })
+
+  it('highlights on the rate the price the operation uses', async () => {
+    const { wrapper } = await renderExchange()
+    const applied = () =>
+      wrapper
+        .get('[aria-labelledby="rate-title"]')
+        .findAll('[data-applied]')
+        .map((price) => price.text())
+
+    expect(applied()).toEqual([expect.stringContaining('Venta')])
+
+    await wrapper.get('button[aria-label="Invertir monedas"]').trigger('click')
+    expect(applied()).toEqual([expect.stringContaining('Compra')])
+
+    await wrapper.get('#exchange-to').setValue('PEN')
+    expect(applied()).toEqual([])
+  })
+
+  it('also shows the rate in a compact band for phones', async () => {
+    const { wrapper } = await renderExchange()
+
+    const band = wrapper.get('[aria-labelledby="rate-strip-title"]')
+    expect(band.text()).toContain('3.490')
+    expect(band.text()).toContain('3.496')
+    expect(band.find('[data-applied]').text()).toContain('Venta')
+  })
+
   describe('brings the confirmation into view, below the form on phones', () => {
     const scrollIntoView = vi.fn<(options?: ScrollIntoViewOptions) => void>()
 
@@ -262,6 +437,7 @@ describe('ExchangeView', () => {
     })
 
     await amountInput(wrapper).setValue('100')
+    await review(wrapper)
     await wrapper.get('form').trigger('submit')
 
     const button = wrapper.get('button[type="submit"]')

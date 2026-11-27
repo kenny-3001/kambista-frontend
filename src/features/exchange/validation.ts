@@ -53,6 +53,19 @@ function amountError(form: ExchangeForm, prices: RatePrices | null): string | un
   return undefined
 }
 
+/**
+ * What is wrong with an amount while it is being typed, to explain on the
+ * spot why there is no estimate. Stays quiet about an empty field and about
+ * zero, which may still become 0.50 with the next keys: the submit reports
+ * those.
+ */
+export function amountHint(form: ExchangeForm, prices: RatePrices | null): string | undefined {
+  const error = amountError(form, prices)
+  return error === EXCHANGE_MESSAGES.amountRequired || error === EXCHANGE_MESSAGES.amountNotPositive
+    ? undefined
+    : error
+}
+
 function targetError(form: ExchangeForm): string | undefined {
   if (form.monedaDestino === '') return EXCHANGE_MESSAGES.targetRequired
   if (form.monedaOrigen === form.monedaDestino) return EXCHANGE_MESSAGES.sameCurrency

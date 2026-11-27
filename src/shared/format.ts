@@ -52,10 +52,10 @@ export function formatCalendarDate(isoDate: string): string {
   return `${day}/${month}/${year}`
 }
 
-/** How long ago, in words: "hace unos segundos", "hace 40 s", "hace 3 min". */
+/** How long ago, in words: "justo ahora", "hace 12 s", "hace 3 min". */
 export function formatElapsed(iso: string, now: Date): string {
   const seconds = Math.max(0, Math.floor((now.getTime() - new Date(iso).getTime()) / 1000))
-  if (seconds < 10) return 'hace unos segundos'
+  if (seconds < 5) return 'justo ahora'
   if (seconds < 60) return `hace ${seconds} s`
   const minutes = Math.floor(seconds / 60)
   if (minutes < 60) return `hace ${minutes} min`

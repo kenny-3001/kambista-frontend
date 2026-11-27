@@ -32,11 +32,13 @@ describe('format', () => {
   })
 
   it.each([
-    [5, 'hace unos segundos'],
+    [0, 'justo ahora'],
+    [4, 'justo ahora'],
+    [5, 'hace 5 s'],
     [40, 'hace 40 s'],
     [180, 'hace 3 min'],
     [7200, 'hace 2 h'],
-    [-30, 'hace unos segundos'],
+    [-30, 'justo ahora'],
   ])('says %i seconds ago as "%s"', (seconds, text) => {
     const now = new Date('2026-11-26T13:00:00Z')
     const then = new Date(now.getTime() - seconds * 1000).toISOString()

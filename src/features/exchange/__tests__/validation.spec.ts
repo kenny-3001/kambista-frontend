@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { EXCHANGE_MESSAGES, validateExchange, type ExchangeForm } from '../validation'
+import { amountHint, EXCHANGE_MESSAGES, validateExchange, type ExchangeForm } from '../validation'
 
 const prices = { buy: 3.49, sell: 3.496 }
 const form = (overrides: Partial<ExchangeForm> = {}): ExchangeForm => ({
@@ -62,5 +62,25 @@ describe('validateExchange (rules of the statement)', () => {
 
     expect(validateExchange(tiny, prices).monto).toBe(EXCHANGE_MESSAGES.amountTooSmall)
     expect(validateExchange(tiny, null)).toEqual({})
+  })
+})
+
+describe('amountHint (explains the missing estimate while typing)', () => {
+  it('names what is wrong with a typed amount', () => {
+    expect(amountHint(form({ monto: '100.555' }), prices)).toBe(
+      EXCHANGE_MESSAGES.amountTooManyDecimals,
+    )
+    expect(amountHint(form({ monto: '10000000' }), prices)).toBe(EXCHANGE_MESSAGES.amountTooLarge)
+    expect(amountHint(form({ monto: '1,500' }), prices)).toBe(
+      EXCHANGE_MESSAGES.amountAmbiguousComma,
+    )
+    expect(amountHint(form({ monto: 'abc' }), prices)).toBe(EXCHANGE_MESSAGES.amountNotANumber)
+  })
+
+  it('stays quiet while the amount may still become valid', () => {
+    expect(amountHint(form({ monto: '' }), prices)).toBeUndefined()
+    expect(amountHint(form({ monto: '0' }), prices)).toBeUndefined()
+    expect(amountHint(form({ monto: '0.' }), prices)).toBeUndefined()
+    expect(amountHint(form({ monto: '100' }), prices)).toBeUndefined()
   })
 })

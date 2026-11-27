@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 
 import { isApiError } from '@/shared/api/api-error'
-import { formatAmount, formatRate } from '@/shared/format'
+import { formatAmount, formatMoney, formatRate } from '@/shared/format'
 import { useForm } from '@/shared/forms/use-form'
 import { CURRENCIES, CURRENCY_NAMES, isCurrency } from '@/shared/money/currency'
 import AlertMessage from '@/shared/ui/AlertMessage.vue'
@@ -10,11 +10,21 @@ import AppButton from '@/shared/ui/AppButton.vue'
 import { toFormAlert, type FormAlert } from '@/shared/ui/alert'
 
 import { exchangeApi, type ExchangeRateDto, type TransactionDto } from '../api/exchange-api'
-import { appliedRate, convert, normalizeAmount, type RatePrices } from '../exchange-math'
-import { validateExchange, type ExchangeForm } from '../validation'
+import {
+  appliedRate,
+  appliedSide,
+  convert,
+  normalizeAmount,
+  type RatePrices,
+} from '../exchange-math'
+import { amountHint, validateExchange, type ExchangeForm } from '../validation'
 
 const props = defineProps<{ rate: ExchangeRateDto | null }>()
-const emit = defineEmits<{ created: [transaction: TransactionDto] }>()
+const emit = defineEmits<{
+  created: [transaction: TransactionDto]
+  /** The SUNAT price the operation on screen uses, for the rate card. */
+  applied: [side: 'buy' | 'sell' | null]
+}>()
 
 const prices = computed<RatePrices | null>(() =>
   props.rate ? { buy: props.rate.compra, sell: props.rate.venta } : null,
@@ -32,6 +42,14 @@ const fieldIds: Record<keyof ExchangeForm, string> = {
 const failure = ref<FormAlert | null>(null)
 const submitting = ref(false)
 
+/**
+ * Sending is two steps: the form, then a summary to confirm. Money moves
+ * on the second click only, after the person has seen both amounts.
+ */
+const step = ref<'edit' | 'review'>('edit')
+const reviewTitle = ref<HTMLElement | null>(null)
+const amountInput = ref<HTMLInputElement | null>(null)
+
 /** Shown while typing: same calculation and rounding as the API. */
 const preview = computed(() => {
   const { monto, monedaOrigen: from, monedaDestino: to } = form.values
@@ -43,12 +61,58 @@ const preview = computed(() => {
     return null
   }
   const rate = appliedRate(from, prices.value)
+  const received = convert(amount, from, prices.value).toString()
   return {
-    result: formatAmount(convert(amount, from, prices.value).toString()),
+    result: formatAmount(received),
+    sent: formatMoney(amount, from),
+    received: formatMoney(received, to),
     rateLabel: `${from === 'USD' ? 'Venta' : 'Compra'} ${formatRate(rate)}`,
     formula: `${formatAmount(amount)} ${from === 'USD' ? '×' : '÷'} ${formatRate(rate)}`,
   }
 })
+
+/**
+ * Why there is no estimate, said where the estimate would be. The box keeps
+ * its height, so nothing moves under the pointer. Once the form was sent,
+ * the error below the field takes over.
+ */
+const hint = computed(() => {
+  if (preview.value || form.errors.value.monto || form.errors.value.monedaDestino) return null
+  const { monedaOrigen, monedaDestino } = form.values
+  if (monedaOrigen && monedaOrigen === monedaDestino) return 'Elige monedas distintas'
+  return amountHint(form.values, prices.value) ?? null
+})
+
+// The amount reads as "1,500.50" once the person leaves the field, like the
+// estimate; while editing it shows exactly what was typed.
+const amountFocused = ref(false)
+const shownAmount = computed(() => {
+  const raw = form.values.monto
+  const amount = normalizeAmount(raw)
+  if (amountFocused.value || !amount || amountHint(form.values, prices.value)) return raw
+  return formatAmount(amount)
+})
+
+function onAmountInput(event: Event) {
+  form.values.monto = (event.target as HTMLInputElement).value
+}
+
+watch(
+  () => appliedSide(form.values.monedaOrigen, form.values.monedaDestino),
+  (side) => emit('applied', side),
+  { immediate: true },
+)
+
+// Changing anything while reviewing goes back to the form: the summary
+// must always match what will be sent.
+watch(
+  () => ({ ...form.values }),
+  () => {
+    if (step.value === 'review' && !submitting.value) step.value = 'edit'
+  },
+)
+
+const reviewing = computed(() => step.value === 'review' && preview.value !== null)
 
 function swapCurrencies() {
   const { monedaOrigen, monedaDestino } = form.values
@@ -56,10 +120,24 @@ function swapCurrencies() {
   form.values.monedaDestino = monedaOrigen
 }
 
+async function backToEdit() {
+  step.value = 'edit'
+  await nextTick()
+  amountInput.value?.focus()
+}
+
 async function submit() {
   failure.value = null
   if (!form.validateAll()) {
     await form.focusFirstInvalid(fieldIds)
+    return
+  }
+
+  // Without a rate there is no summary to show: the API explains why.
+  if (step.value === 'edit' && preview.value) {
+    step.value = 'review'
+    await nextTick()
+    reviewTitle.value?.focus()
     return
   }
 
@@ -77,9 +155,14 @@ async function submit() {
       monedaDestino,
       monto: Number(amount),
     })
+    step.value = 'edit'
     emit('created', transaction)
     form.reset({ monedaOrigen, monedaDestino })
+    // Ready for the next one, without pulling the page away from the receipt.
+    await nextTick()
+    amountInput.value?.focus({ preventScroll: true })
   } catch (error) {
+    step.value = 'edit'
     if (isApiError(error) && error.code === 'SAME_CURRENCY') {
       form.setServerError('monedaDestino', error.message)
     } else if (isApiError(error) && error.code === 'INVALID_AMOUNT') {
@@ -121,7 +204,8 @@ async function submit() {
         >
           <input
             :id="fieldIds.monto"
-            v-model="form.values.monto"
+            ref="amountInput"
+            :value="shownAmount"
             inputmode="decimal"
             autocomplete="off"
             placeholder="0.00"
@@ -131,6 +215,9 @@ async function submit() {
               'min-w-0 flex-1 px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-line-strong focus-visible:outline-offset-[-2px]',
               form.errors.value.monto && 'focus-visible:outline-danger',
             ]"
+            @input="onAmountInput"
+            @focus="amountFocused = true"
+            @blur="amountFocused = false"
           />
           <label :for="fieldIds.monedaOrigen" class="sr-only">Moneda que envías</label>
           <select
@@ -138,7 +225,7 @@ async function submit() {
             v-model="form.values.monedaOrigen"
             :aria-invalid="form.errors.value.monedaOrigen ? 'true' : undefined"
             :aria-describedby="form.errors.value.monedaOrigen ? 'exchange-from-error' : undefined"
-            class="w-40 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px]"
+            class="w-36 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px] sm:w-40 dark:bg-surface-muted"
           >
             <option v-for="currency in CURRENCIES" :key="currency" :value="currency">
               {{ currency }} · {{ CURRENCY_NAMES[currency] }}
@@ -195,13 +282,23 @@ async function submit() {
         >
           <output
             aria-labelledby="exchange-receive-label"
-            class="flex min-w-0 flex-1 items-center px-4 text-2xl font-semibold tabular-nums"
-            :class="preview ? 'text-ink' : 'text-muted'"
+            class="flex min-w-0 flex-1 items-center px-4"
           >
             <!-- A new result remounts the span, which fades it in. -->
-            <span :key="preview?.result ?? '—'" class="animate-fade">{{
-              preview?.result ?? '—'
-            }}</span>
+            <span
+              v-if="preview"
+              :key="preview.result"
+              class="animate-fade text-2xl font-semibold text-ink tabular-nums"
+              >{{ preview.result }}</span
+            >
+            <span
+              v-else-if="hint"
+              :key="hint"
+              data-hint
+              class="animate-fade text-[13px] leading-snug text-danger"
+              >{{ hint }}</span
+            >
+            <span v-else class="text-2xl font-semibold text-muted">—</span>
           </output>
           <label :for="fieldIds.monedaDestino" class="sr-only">Moneda que recibes</label>
           <select
@@ -209,7 +306,7 @@ async function submit() {
             v-model="form.values.monedaDestino"
             :aria-invalid="form.errors.value.monedaDestino ? 'true' : undefined"
             :aria-describedby="form.errors.value.monedaDestino ? 'exchange-to-error' : undefined"
-            class="w-40 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px]"
+            class="w-36 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px] sm:w-40 dark:bg-surface-muted"
           >
             <option v-for="currency in CURRENCIES" :key="currency" :value="currency">
               {{ currency }} · {{ CURRENCY_NAMES[currency] }}
@@ -225,27 +322,71 @@ async function submit() {
         </p>
       </div>
 
-      <dl
-        v-if="preview"
-        class="flex animate-slide-down flex-wrap justify-between gap-x-4 gap-y-1 rounded-lg bg-canvas px-4 py-3 text-sm"
+      <div
+        v-if="reviewing && preview"
+        role="group"
+        aria-labelledby="exchange-review-title"
+        class="flex animate-slide-down flex-col gap-4 rounded-xl border border-brand bg-brand-soft/50 p-4 sm:p-5"
+        @keydown.esc="backToEdit"
       >
-        <div class="flex gap-1.5">
-          <dt class="text-muted">Tipo de cambio aplicado</dt>
-          <dd class="font-semibold tabular-nums">{{ preview.rateLabel }}</dd>
+        <h3
+          id="exchange-review-title"
+          ref="reviewTitle"
+          tabindex="-1"
+          class="text-[15px] font-semibold focus:outline-none"
+        >
+          Revisa tu operación
+        </h3>
+        <dl class="flex flex-col gap-2.5 text-sm">
+          <div class="flex items-baseline justify-between gap-4">
+            <dt class="text-muted">Envías</dt>
+            <dd class="font-semibold tabular-nums">{{ preview.sent }}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-4">
+            <dt class="text-muted">Recibes (estimado)</dt>
+            <dd class="text-lg font-semibold tabular-nums">{{ preview.received }}</dd>
+          </div>
+          <div class="flex items-baseline justify-between gap-4 border-t border-line pt-2.5">
+            <dt class="text-muted">Tipo de cambio</dt>
+            <dd class="tabular-nums">{{ preview.rateLabel }}</dd>
+          </div>
+        </dl>
+        <p class="text-[13px] leading-relaxed text-muted">
+          Se registra con el tipo de cambio vigente al confirmar y se redondea a 2 decimales.
+        </p>
+        <div class="flex flex-col-reverse gap-3 sm:flex-row">
+          <AppButton variant="secondary" class="h-12" :disabled="submitting" @click="backToEdit">
+            Editar
+          </AppButton>
+          <AppButton type="submit" class="h-12 flex-1 text-base" :loading="submitting">
+            {{ submitting ? 'Registrando…' : 'Confirmar cambio' }}
+          </AppButton>
         </div>
-        <div class="flex gap-1.5">
-          <dt class="text-muted">Cálculo</dt>
-          <dd class="tabular-nums">{{ preview.formula }}</dd>
-        </div>
-      </dl>
+      </div>
 
-      <AppButton type="submit" class="h-12 text-base" :loading="submitting">
-        {{ submitting ? 'Registrando…' : 'Confirmar cambio' }}
-      </AppButton>
-      <p class="text-[13px] leading-relaxed text-muted">
-        El monto final se calcula con el tipo de cambio vigente al confirmar y se redondea a 2
-        decimales.
-      </p>
+      <template v-else>
+        <dl
+          v-if="preview"
+          class="flex animate-slide-down flex-wrap justify-between gap-x-4 gap-y-1 rounded-lg bg-canvas px-4 py-3 text-sm dark:bg-surface-muted"
+        >
+          <div class="flex gap-1.5">
+            <dt class="text-muted">Tipo de cambio aplicado</dt>
+            <dd class="font-semibold tabular-nums">{{ preview.rateLabel }}</dd>
+          </div>
+          <div class="flex gap-1.5">
+            <dt class="text-muted">Cálculo</dt>
+            <dd class="tabular-nums">{{ preview.formula }}</dd>
+          </div>
+        </dl>
+
+        <AppButton type="submit" class="h-12 text-base" :loading="submitting">
+          {{ submitting ? 'Registrando…' : 'Continuar' }}
+        </AppButton>
+        <p class="text-[13px] leading-relaxed text-muted">
+          Antes de registrar verás un resumen para confirmar. El monto final se calcula con el tipo
+          de cambio vigente al confirmar.
+        </p>
+      </template>
     </form>
   </section>
 </template>

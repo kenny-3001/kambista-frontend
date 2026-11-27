@@ -1,29 +1,36 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed } from 'vue'
 
 import { formatCalendarDate, formatElapsed, formatRate } from '@/shared/format'
+import { useNow } from '@/shared/time/use-now'
 import AlertMessage from '@/shared/ui/AlertMessage.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import type { FormAlert } from '@/shared/ui/alert'
 
 import type { ExchangeRateDto } from '../api/exchange-api'
 
-defineProps<{
+const props = defineProps<{
   rate: ExchangeRateDto | null
   loading: boolean
   problem: FormAlert | null
   refreshFailed: boolean
+  /** The price the operation being typed uses, highlighted. */
+  applied?: 'buy' | 'sell' | null
 }>()
 
 const emit = defineEmits<{ retry: [] }>()
 
-// Keeps "actualizado hace…" current between refreshes.
-const now = ref(new Date())
-let ticker: ReturnType<typeof setInterval> | undefined
-onMounted(() => {
-  ticker = setInterval(() => (now.value = new Date()), 5_000)
-})
-onBeforeUnmount(() => clearInterval(ticker))
+// Keeps "actualizado hace…" current, second by second, between refreshes.
+const now = useNow()
+
+const prices = computed(() =>
+  props.rate
+    ? ([
+        { side: 'buy', label: 'Compra', value: props.rate.compra, use: 'Para PEN → USD' },
+        { side: 'sell', label: 'Venta', value: props.rate.venta, use: 'Para USD → PEN' },
+      ] as const)
+    : [],
+)
 </script>
 
 <template>
@@ -53,24 +60,26 @@ onBeforeUnmount(() => clearInterval(ticker))
     </div>
 
     <div v-if="rate" class="grid grid-cols-2 gap-3">
-      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5 hover:border-brand">
-        <span class="text-[13px] text-muted">Compra</span>
+      <div
+        v-for="price in prices"
+        :key="price.side"
+        :data-applied="applied === price.side || undefined"
+        class="flex flex-col gap-1 rounded-lg border p-3.5 transition-colors duration-200"
+        :class="applied === price.side ? 'border-brand bg-brand-soft' : 'border-line'"
+      >
+        <span class="flex items-center justify-between gap-2 text-[13px] text-muted">
+          {{ price.label }}
+          <span v-if="applied === price.side" class="text-xs font-semibold text-brand-ink">
+            Se aplica
+          </span>
+        </span>
         <!-- A new value remounts the span, which replays the highlight. -->
         <span
-          :key="rate.compra"
+          :key="price.value"
           class="-mx-1 w-fit animate-flash rounded px-1 text-2xl font-semibold tabular-nums"
-          >{{ formatRate(rate.compra) }}</span
+          >{{ formatRate(price.value) }}</span
         >
-        <span class="text-xs text-muted">Para PEN → USD</span>
-      </div>
-      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5 hover:border-brand">
-        <span class="text-[13px] text-muted">Venta</span>
-        <span
-          :key="rate.venta"
-          class="-mx-1 w-fit animate-flash rounded px-1 text-2xl font-semibold tabular-nums"
-          >{{ formatRate(rate.venta) }}</span
-        >
-        <span class="text-xs text-muted">Para USD → PEN</span>
+        <span class="text-xs text-muted">{{ price.use }}</span>
       </div>
     </div>
 
