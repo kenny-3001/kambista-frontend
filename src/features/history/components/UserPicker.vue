@@ -279,7 +279,7 @@ onBeforeUnmount(() => {
             @click="choose(user)"
           >
             <span
-              class="flex size-8 flex-none items-center justify-center rounded-full bg-gradient-to-br from-accent-from to-accent-to text-sm font-bold text-[#04201f]"
+              class="flex size-8 flex-none items-center justify-center rounded-full bg-brand-soft text-sm font-bold text-brand-ink"
               aria-hidden="true"
             >
               {{ initial(user) }}

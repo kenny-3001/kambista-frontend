@@ -15,20 +15,12 @@ const highlights = [
     <aside
       class="relative hidden w-[44%] max-w-[620px] flex-none flex-col justify-between overflow-hidden bg-[#071a2f] p-12 text-white lg:flex xl:p-16"
     >
-      <div
-        class="pointer-events-none absolute -top-24 -right-24 size-[26rem] animate-float rounded-full bg-accent-from/35 blur-3xl"
-        aria-hidden="true"
-      />
-      <div
-        class="pointer-events-none absolute -bottom-32 -left-20 size-[28rem] animate-float rounded-full bg-accent-to/30 blur-3xl [animation-delay:-3.5s]"
-        aria-hidden="true"
-      />
       <BrandMark size="lg" tone="light" class="relative animate-fade" />
 
       <div class="relative flex flex-col gap-8">
         <p class="animate-rise text-4xl leading-[1.1] font-bold tracking-tight xl:text-5xl">
           Cambia dólares y soles
-          <span class="text-gradient">con confianza.</span>
+          <span class="text-accent-to">con confianza.</span>
         </p>
         <ul class="flex flex-col gap-3.5">
           <li

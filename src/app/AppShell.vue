@@ -34,7 +34,7 @@ async function logout() {
     >
       Saltar al contenido
     </a>
-    <header class="sticky top-0 z-20 border-b border-line bg-surface/80 backdrop-blur-md">
+    <header class="sticky top-0 z-20 border-b border-line bg-surface">
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:h-16 sm:gap-10 sm:px-10">
         <RouterLink
           to="/cambiar"
