@@ -178,6 +178,12 @@
     @apply transition-[background-color,border-color,color,box-shadow,transform,opacity] duration-200;
   }
 
+  /* Edge adds its own reveal button to password fields: ours already does it. */
+  input::-ms-reveal,
+  input::-ms-clear {
+    display: none;
+  }
+
   select option {
     background: var(--color-surface);
     color: var(--color-ink);
