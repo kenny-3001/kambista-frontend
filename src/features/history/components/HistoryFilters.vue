@@ -59,17 +59,25 @@ function applyShortcut(shortcut: RangeShortcut) {
 </script>
 
 <template>
+  <!--
+    Wide screens, admin: dates, user and the button on one line, the range
+    shortcuts under the dates. Otherwise everything flows in a row and wraps.
+  -->
   <form
     aria-label="Filtros"
     novalidate
-    class="card flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5"
+    :class="[
+      'card flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5',
+      canChooseUser &&
+        'lg:grid lg:grid-cols-[11rem_11rem_minmax(0,1fr)_auto] lg:gap-x-3 lg:gap-y-2.5',
+    ]"
     @submit.prevent="submit"
   >
     <div class="grid grid-cols-2 gap-3 sm:contents">
       <FormField
         :id="fieldIds.startDate"
         v-model="form.values.startDate"
-        class="sm:w-44"
+        class="sm:w-44 lg:col-start-1 lg:row-start-1 lg:w-auto"
         type="date"
         label="Desde"
         :error="form.errors.value.startDate"
@@ -77,7 +85,7 @@ function applyShortcut(shortcut: RangeShortcut) {
       <FormField
         :id="fieldIds.endDate"
         v-model="form.values.endDate"
-        class="sm:w-44"
+        class="sm:w-44 lg:col-start-2 lg:row-start-1 lg:w-auto"
         type="date"
         label="Hasta"
         :error="form.errors.value.endDate"
@@ -88,7 +96,10 @@ function applyShortcut(shortcut: RangeShortcut) {
     <div
       role="group"
       aria-label="Rangos rápidos"
-      class="flex flex-wrap gap-1.5 sm:mt-6.5 sm:h-11 sm:items-center"
+      :class="[
+        'flex flex-wrap gap-1.5 sm:mt-6.5 sm:h-11 sm:items-center',
+        canChooseUser && 'lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:mt-0 lg:h-auto',
+      ]"
     >
       <button
         v-for="shortcut in RANGE_SHORTCUTS"
@@ -106,12 +117,17 @@ function applyShortcut(shortcut: RangeShortcut) {
       v-if="canChooseUser"
       :id="fieldIds.userId"
       v-model="form.values.userId"
-      class="sm:min-w-64 sm:flex-1"
+      class="sm:min-w-64 sm:flex-1 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:min-w-0"
       label="Usuario (opcional)"
       hint="Vacío: ves tu propio historial."
       :error="form.errors.value.userId"
     />
 
-    <AppButton type="submit" class="sm:mt-6.5 sm:ml-auto">Consultar</AppButton>
+    <AppButton
+      type="submit"
+      :class="['sm:mt-6.5 sm:ml-auto', canChooseUser && 'lg:col-start-4 lg:row-start-1 lg:ml-0']"
+    >
+      Consultar
+    </AppButton>
   </form>
 </template>

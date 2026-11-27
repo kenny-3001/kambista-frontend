@@ -318,7 +318,7 @@ describe('HistoryView', () => {
 
       expect(lastRequest()).toMatchObject({ userId: 'u2', page: '1' })
       expect(router.currentRoute.value.query.userId).toBe('u2')
-      expect(wrapper.text()).toContain('Historial del usuario Ana Torres')
+      expect(wrapper.text()).toContain('Historial de Ana Torres · ana@example.com')
       expect(wrapper.text()).toContain('ana@example.com')
     })
 
@@ -329,17 +329,60 @@ describe('HistoryView', () => {
       expect(lastRequest()).not.toHaveProperty('userId')
     })
 
-    it('suggests checking the id when that user has no operations', async () => {
+    it('names the user who has no operations, and offers the own history back', async () => {
+      const { wrapper, router, lastRequest } = await renderHistory('/historial', {
+        admin: true,
+        history: () => json(200, [], { 'X-Total-Count': '0' }),
+      })
+
+      await wrapper.get('#history-user').setValue('ana')
+      await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      await wrapper.get('[role="option"]').trigger('click')
+      await search(wrapper)
+
+      expect(wrapper.text()).toContain('No hay operaciones en este rango')
+      expect(wrapper.text()).toContain(
+        'Ana Torres no tiene operaciones entre el 20/11/2026 y 26/11/2026. Prueba con otras fechas.',
+      )
+      expect(wrapper.text()).not.toContain('ID')
+
+      await click(wrapper, 'Ver mi historial')
+
+      expect(router.currentRoute.value.query).not.toHaveProperty('userId')
+      expect(lastRequest()).not.toHaveProperty('userId')
+    })
+
+    it('says "Este usuario" when only the id is known (an old link)', async () => {
       const { wrapper } = await renderHistory(
         '/historial?startDate=2026-11-20&endDate=2026-11-26&userId=nadie',
         { admin: true, history: () => json(200, [], { 'X-Total-Count': '0' }) },
       )
 
-      expect(wrapper.text()).toContain('No hay operaciones en este rango')
       expect(wrapper.text()).toContain(
-        'Este usuario no tiene operaciones entre el 20/11/2026 y 26/11/2026. Revisa que el ID sea correcto.',
+        'Este usuario no tiene operaciones entre el 20/11/2026 y 26/11/2026.',
       )
     })
+  })
+
+  it('heads the results with whose they are, how many and the range', async () => {
+    const { wrapper } = await renderHistory()
+
+    const header = wrapper.get('[data-results-header]').text()
+    expect(header).toContain('Tus operaciones')
+    expect(header).toContain('23 operaciones')
+    expect(header).toContain('20/11/2026 – 26/11/2026')
+  })
+
+  it('leaves out the page navigation when everything fits in one page', async () => {
+    const { wrapper } = await renderHistory('/historial', {
+      history: () => json(200, ALL.slice(0, 3), { 'X-Total-Count': '3' }),
+    })
+
+    expect(wrapper.get('[data-results-header]').text()).toContain('3 operaciones')
+    // Counted once, in the header: no bar below repeating it.
+    const results = wrapper.get('[aria-labelledby="history-results-title"]').text()
+    expect(results.match(/3 operaciones/g)).toHaveLength(1)
+    expect(wrapper.find('nav[aria-label="Paginación"]').exists()).toBe(false)
   })
 
   it('says when there are no operations in the range, with a way to make one', async () => {
