@@ -13,8 +13,9 @@ Stack: Vue 3, Vite, TypeScript (estricto), Vue Router, Pinia, Tailwind CSS, deci
 
 ## Requisitos
 
-- Node.js 22.18 o superior (o 24.12 o superior).
-- La API de `kambista-backend` corriendo (por defecto en `http://localhost:3000`).
+- Node.js 22.18 o superior dentro de la versión 22, o Node.js 24.12 o superior (la 23 no está soportada).
+- npm (incluido con Node.js).
+- La API de `kambista-backend` corriendo (por defecto en `http://localhost:3000`), con su MongoDB: ver [su README](https://github.com/kenny-3001/kambista-backend#readme).
 
 ## Levantar en local
 
