@@ -5,6 +5,7 @@ import { RouterLink, RouterView } from 'vue-router'
 import { useSessionStore } from '@/features/auth/stores/session'
 import AppButton from '@/shared/ui/AppButton.vue'
 import BrandMark from '@/shared/ui/BrandMark.vue'
+import ThemeToggle from '@/shared/ui/ThemeToggle.vue'
 
 import { focusPageHeading } from './focus-on-navigation'
 
@@ -33,11 +34,11 @@ async function logout() {
     >
       Saltar al contenido
     </a>
-    <header class="border-b border-line bg-surface">
+    <header class="sticky top-0 z-20 border-b border-line bg-surface/80 backdrop-blur-md">
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:h-16 sm:gap-10 sm:px-10">
         <RouterLink
           to="/cambiar"
-          class="flex h-11 items-center rounded-md"
+          class="group/brand flex h-11 items-center rounded-md"
           aria-label="Kambista: ir a cambiar divisas"
         >
           <BrandMark />
@@ -48,13 +49,13 @@ async function logout() {
             v-for="link in links"
             :key="link.to"
             :to="link.to"
-            class="flex items-center border-b-2 border-transparent px-3.5 text-[15px] font-medium text-muted hover:text-ink aria-[current=page]:border-brand aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+            class="flex items-center border-b-2 border-transparent px-3.5 text-[15px] font-medium text-muted transition-colors hover:text-ink aria-[current=page]:border-brand aria-[current=page]:font-semibold aria-[current=page]:text-ink"
           >
             {{ link.label }}
           </RouterLink>
         </nav>
 
-        <div class="ml-auto flex items-center gap-4">
+        <div class="ml-auto flex items-center gap-2 sm:gap-4">
           <div v-if="session.user" class="hidden flex-col items-end leading-tight sm:flex">
             <span class="flex items-center gap-2 text-sm font-semibold">
               {{ session.user.name }}
@@ -67,6 +68,7 @@ async function logout() {
             </span>
             <span class="text-xs text-muted">{{ session.user.email }}</span>
           </div>
+          <ThemeToggle />
           <AppButton variant="secondary" :loading="loggingOut" @click="logout">
             <svg
               v-if="!loggingOut"
@@ -91,7 +93,7 @@ async function logout() {
           v-for="link in links"
           :key="link.to"
           :to="link.to"
-          class="flex h-11 flex-1 items-center justify-center border-b-2 border-transparent text-[15px] font-medium text-muted aria-[current=page]:border-brand aria-[current=page]:font-semibold aria-[current=page]:text-ink"
+          class="flex h-11 flex-1 items-center justify-center border-b-2 border-transparent text-[15px] font-medium text-muted transition-colors aria-[current=page]:border-brand aria-[current=page]:font-semibold aria-[current=page]:text-ink"
         >
           {{ link.label }}
         </RouterLink>
@@ -99,7 +101,10 @@ async function logout() {
     </header>
 
     <main id="contenido" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-10 sm:py-10">
-      <RouterView />
+      <!-- Keyed by path: each page rises in; the focus move still finds the new heading. -->
+      <RouterView v-slot="{ Component, route }">
+        <component :is="Component" :key="route.path" class="animate-rise" />
+      </RouterView>
     </main>
   </div>
 </template>

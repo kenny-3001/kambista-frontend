@@ -57,7 +57,7 @@ describe('AppShell', () => {
   it('logs out from any page and goes to the login without coming back', async () => {
     const { wrapper, requests, waitForRoute } = await renderLoggedIn('/historial')
 
-    await wrapper.get('header button').trigger('click')
+    await wrapper.get('header button:last-of-type').trigger('click')
 
     await waitForRoute('/login')
     expect(requests[requests.length - 1]).toMatchObject({
@@ -83,6 +83,6 @@ describe('AppShell', () => {
   it('names the logout button for screen readers on small screens too', async () => {
     const { wrapper } = await renderLoggedIn('/cambiar')
 
-    expect(wrapper.get('header button').text()).toBe('Cerrar sesión')
+    expect(wrapper.get('header button:last-of-type').text()).toBe('Cerrar sesión')
   })
 })

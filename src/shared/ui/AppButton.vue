@@ -17,10 +17,10 @@ withDefaults(
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
     :class="[
-      'inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-[15px] transition-colors disabled:cursor-not-allowed',
+      'inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-[15px] active:scale-[0.98] disabled:cursor-not-allowed disabled:shadow-none disabled:active:scale-100',
       variant === 'primary'
-        ? 'bg-brand font-semibold text-white hover:bg-brand-hover disabled:bg-disabled disabled:text-disabled-ink'
-        : 'border border-line-strong bg-surface font-medium text-ink hover:bg-canvas disabled:text-disabled-ink',
+        ? 'bg-brand font-semibold text-on-brand hover:-translate-y-px hover:bg-brand-hover hover:shadow-lift disabled:translate-y-0 disabled:bg-disabled disabled:text-disabled-ink'
+        : 'border border-line-strong bg-surface font-medium text-ink hover:border-brand hover:bg-brand-soft disabled:text-disabled-ink disabled:hover:border-line-strong disabled:hover:bg-surface',
     ]"
   >
     <svg
