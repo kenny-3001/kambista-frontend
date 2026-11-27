@@ -15,16 +15,16 @@
 @theme {
   --font-sans: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
 
-  --color-canvas: #f4f7fa;
+  --color-canvas: #f3f3f7;
   --color-surface: #ffffff;
   /** Read-only fields and table headers. */
-  --color-surface-muted: #f8fafc;
+  --color-surface-muted: #f9f9fc;
   /** Placeholder blocks while content loads. */
-  --color-skeleton: #e6ebf1;
+  --color-skeleton: #e7e8ef;
   --color-ink: #0f1724;
   --color-muted: #566173;
-  --color-line: #dce2ea;
-  --color-line-strong: #bfc8d4;
+  --color-line: #dfe0e8;
+  --color-line-strong: #c3c6d2;
 
   --color-brand: #0b7f86;
   --color-brand-hover: #09666c;
@@ -131,14 +131,14 @@
 :root[data-theme='dark'] {
   color-scheme: dark;
 
-  --color-canvas: #090d13;
-  --color-surface: #121923;
-  --color-surface-muted: #161f2b;
-  --color-skeleton: #1d2836;
+  --color-canvas: #030712;
+  --color-surface: #111827;
+  --color-surface-muted: #161f31;
+  --color-skeleton: #1f2937;
   --color-ink: #e9eef5;
   --color-muted: #97a3b6;
-  --color-line: #223043;
-  --color-line-strong: #324560;
+  --color-line: #1f2937;
+  --color-line-strong: #374151;
 
   --color-brand: #2dd4c8;
   --color-brand-hover: #67e8de;

@@ -5,7 +5,7 @@ export type Theme = 'light' | 'dark'
 export const THEME_STORAGE_KEY = 'kambista-theme'
 
 /** Browser colors of the address bar, one per theme. */
-const THEME_COLORS: Record<Theme, string> = { light: '#0B7F86', dark: '#090D13' }
+const THEME_COLORS: Record<Theme, string> = { light: '#0B7F86', dark: '#030712' }
 
 function isTheme(value: unknown): value is Theme {
   return value === 'light' || value === 'dark'

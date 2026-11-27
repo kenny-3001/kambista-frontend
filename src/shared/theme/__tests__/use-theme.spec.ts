@@ -48,7 +48,7 @@ describe('theme', () => {
     expect(document.documentElement.dataset.theme).toBe('dark')
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
     expect(document.querySelector('meta[name="theme-color"]')!.getAttribute('content')).toBe(
-      '#090D13',
+      '#030712',
     )
 
     toggleTheme()
