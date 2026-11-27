@@ -102,7 +102,7 @@ async function submit() {
 <template>
   <section
     aria-labelledby="exchange-form-title"
-    class="flex flex-col gap-5 rounded-xl border border-line bg-surface p-5 sm:p-7"
+    class="card flex animate-rise flex-col gap-5 p-5 sm:p-7"
   >
     <h2 id="exchange-form-title" class="text-base font-semibold">Nueva operación</h2>
 
@@ -165,12 +165,12 @@ async function submit() {
         <div class="h-px flex-1 bg-line" />
         <button
           type="button"
-          class="flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-ink hover:bg-canvas"
+          class="group/swap flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-ink hover:border-brand hover:bg-brand-soft active:scale-90"
           aria-label="Invertir monedas"
           @click="swapCurrencies"
         >
           <svg
-            class="size-4.5"
+            class="size-4.5 transition-transform duration-500 ease-[var(--ease-spring)] group-hover/swap:rotate-180"
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -198,7 +198,10 @@ async function submit() {
             class="flex min-w-0 flex-1 items-center px-4 text-2xl font-semibold tabular-nums"
             :class="preview ? 'text-ink' : 'text-muted'"
           >
-            {{ preview?.result ?? '—' }}
+            <!-- A new result remounts the span, which fades it in. -->
+            <span :key="preview?.result ?? '—'" class="animate-fade">{{
+              preview?.result ?? '—'
+            }}</span>
           </output>
           <label :for="fieldIds.monedaDestino" class="sr-only">Moneda que recibes</label>
           <select
@@ -224,7 +227,7 @@ async function submit() {
 
       <dl
         v-if="preview"
-        class="flex flex-wrap justify-between gap-x-4 gap-y-1 rounded-lg bg-canvas px-4 py-3 text-sm"
+        class="flex animate-slide-down flex-wrap justify-between gap-x-4 gap-y-1 rounded-lg bg-canvas px-4 py-3 text-sm"
       >
         <div class="flex gap-1.5">
           <dt class="text-muted">Tipo de cambio aplicado</dt>

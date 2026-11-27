@@ -29,7 +29,7 @@ onBeforeUnmount(() => clearInterval(ticker))
 <template>
   <section
     aria-labelledby="rate-title"
-    class="flex flex-col gap-4 rounded-xl border border-line bg-surface p-5 sm:p-6"
+    class="card flex animate-rise flex-col gap-4 p-5 [animation-delay:80ms] sm:p-6"
   >
     <div class="flex items-center justify-between gap-3">
       <h2 id="rate-title" class="text-base font-semibold">Tipo de cambio SUNAT</h2>
@@ -38,31 +38,45 @@ onBeforeUnmount(() => clearInterval(ticker))
         class="flex items-center gap-1.5 text-xs"
         :class="refreshFailed ? 'text-warning-ink' : 'text-brand-ink'"
       >
-        <span
-          class="size-2 rounded-full"
-          :class="refreshFailed ? 'bg-warning-ink' : 'bg-brand'"
-          aria-hidden="true"
-        />
+        <span class="relative flex size-2" aria-hidden="true">
+          <span
+            v-if="!refreshFailed"
+            class="absolute inline-flex size-full animate-ping rounded-full bg-brand opacity-60"
+          />
+          <span
+            class="relative inline-flex size-2 rounded-full"
+            :class="refreshFailed ? 'bg-warning-ink' : 'bg-brand'"
+          />
+        </span>
         {{ refreshFailed ? 'Sin actualizar' : 'En vivo' }}
       </span>
     </div>
 
     <div v-if="rate" class="grid grid-cols-2 gap-3">
-      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5">
+      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5 hover:border-brand">
         <span class="text-[13px] text-muted">Compra</span>
-        <span class="text-2xl font-semibold tabular-nums">{{ formatRate(rate.compra) }}</span>
+        <!-- A new value remounts the span, which replays the highlight. -->
+        <span
+          :key="rate.compra"
+          class="-mx-1 w-fit animate-flash rounded px-1 text-2xl font-semibold tabular-nums"
+          >{{ formatRate(rate.compra) }}</span
+        >
         <span class="text-xs text-muted">Para PEN → USD</span>
       </div>
-      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5">
+      <div class="flex flex-col gap-1 rounded-lg border border-line p-3.5 hover:border-brand">
         <span class="text-[13px] text-muted">Venta</span>
-        <span class="text-2xl font-semibold tabular-nums">{{ formatRate(rate.venta) }}</span>
+        <span
+          :key="rate.venta"
+          class="-mx-1 w-fit animate-flash rounded px-1 text-2xl font-semibold tabular-nums"
+          >{{ formatRate(rate.venta) }}</span
+        >
         <span class="text-xs text-muted">Para USD → PEN</span>
       </div>
     </div>
 
     <div v-else-if="loading" class="grid grid-cols-2 gap-3" aria-busy="true">
       <span class="sr-only">Cargando el tipo de cambio…</span>
-      <div v-for="n in 2" :key="n" class="h-[94px] rounded-lg bg-skeleton" aria-hidden="true" />
+      <div v-for="n in 2" :key="n" class="skeleton h-[94px] rounded-lg" aria-hidden="true" />
     </div>
 
     <template v-else-if="problem">

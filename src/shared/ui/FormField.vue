@@ -39,7 +39,7 @@ const describedBy = computed(() =>
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         :class="[
-          'h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink',
+          'h-11 w-full rounded-lg bg-surface px-3 text-[15px] text-ink hover:border-muted',
           // The focus ring turns red too, so an invalid field never looks fine.
           error
             ? 'border-[1.5px] border-danger focus-visible:outline-danger'
@@ -71,7 +71,7 @@ const describedBy = computed(() =>
         </svg>
       </button>
     </div>
-    <p v-if="error" :id="errorId" class="text-[13px] text-danger">{{ error }}</p>
+    <p v-if="error" :id="errorId" class="animate-slide-down text-[13px] text-danger">{{ error }}</p>
     <p v-else-if="hint" :id="hintId" class="text-[13px] text-muted">{{ hint }}</p>
   </div>
 </template>

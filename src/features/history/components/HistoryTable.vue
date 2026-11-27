@@ -34,7 +34,12 @@ defineProps<{ items: TransactionDto[] }>()
           </tr>
         </thead>
         <tbody>
-          <tr v-for="item in items" :key="item.id" class="border-b border-line last:border-0">
+          <tr
+            v-for="(item, index) in items"
+            :key="item.id"
+            class="animate-fade border-b border-line last:border-0 hover:bg-brand-soft/50"
+            :style="{ animationDelay: `${index * 35}ms` }"
+          >
             <td class="px-4 py-3.5 lg:px-5">{{ formatDateTime(item.fecha) }}</td>
             <td class="px-4 py-3.5 lg:px-5">{{ item.monedaOrigen }} → {{ item.monedaDestino }}</td>
             <td class="px-4 py-3.5 text-right lg:px-5">
@@ -52,7 +57,12 @@ defineProps<{ items: TransactionDto[] }>()
     </div>
 
     <ul class="divide-y divide-line md:hidden" aria-label="Operaciones">
-      <li v-for="item in items" :key="item.id" class="flex flex-col gap-1 px-4 py-3.5 tabular-nums">
+      <li
+        v-for="(item, index) in items"
+        :key="item.id"
+        class="flex animate-fade flex-col gap-1 px-4 py-3.5 tabular-nums"
+        :style="{ animationDelay: `${index * 35}ms` }"
+      >
         <div class="flex items-center justify-between gap-3 text-[13px] text-muted">
           <span>{{ formatDateTime(item.fecha) }}</span>
           <span class="font-medium">{{ item.monedaOrigen }} → {{ item.monedaDestino }}</span>

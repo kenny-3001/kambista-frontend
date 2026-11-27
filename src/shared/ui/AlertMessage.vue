@@ -18,7 +18,10 @@ const role = computed(() => (props.tone === 'error' ? 'alert' : 'status'))
 <template>
   <div
     :role="role"
-    :class="['flex gap-2.5 rounded-lg px-3.5 py-3 text-sm leading-snug', styles[tone]]"
+    :class="[
+      'flex animate-slide-down gap-2.5 rounded-lg px-3.5 py-3 text-sm leading-snug',
+      styles[tone],
+    ]"
   >
     <svg
       class="mt-px size-4.5 flex-none"
