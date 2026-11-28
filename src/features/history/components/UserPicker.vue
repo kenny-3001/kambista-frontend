@@ -229,10 +229,10 @@ onBeforeUnmount(() => {
         :aria-invalid="error ? 'true' : undefined"
         :aria-describedby="describedBy"
         :class="[
-          'h-11 w-full rounded-lg bg-surface pr-11 pl-10 text-[15px] text-ink placeholder:text-muted hover:border-muted',
+          'h-11 w-full rounded-lg pr-11 pl-10 text-[15px] text-ink placeholder:text-muted border-b-2 bg-canvas transition-[background-color,border-color] duration-200 dark:bg-surface-muted',
           error
-            ? 'border-[1.5px] border-danger focus-visible:outline-danger'
-            : 'border border-line-strong',
+            ? 'border-danger focus:bg-brand-soft/60 focus-visible:outline-none dark:focus:bg-brand-soft/60'
+            : 'border-transparent hover:not-focus:bg-line/60 focus:border-brand focus:bg-brand-soft/60 focus-visible:outline-none dark:hover:not-focus:bg-line dark:focus:bg-brand-soft/60',
         ]"
         @focus="openList"
         @click="openList"
@@ -273,7 +273,7 @@ onBeforeUnmount(() => {
             role="option"
             :aria-selected="user.id === model"
             class="flex min-h-11 cursor-pointer items-center gap-3 rounded-lg px-2.5 py-2 aria-selected:bg-brand-soft"
-            :class="index === activeIndex && 'bg-brand-soft ring-1 ring-brand/40'"
+            :class="index === activeIndex && 'bg-brand-soft'"
             @mousedown.prevent
             @mousemove="activeIndex = index"
             @click="choose(user)"

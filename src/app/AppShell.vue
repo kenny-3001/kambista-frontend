@@ -29,12 +29,12 @@ async function logout() {
     <!-- First stop of the Tab key: skips the header and its links. -->
     <a
       href="#contenido"
-      class="sr-only rounded-lg border border-line-strong bg-surface text-sm font-semibold text-brand focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:px-4 focus:py-2.5"
+      class="sr-only rounded-lg bg-surface text-sm font-semibold text-brand shadow-md focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-10 focus:px-4 focus:py-2.5"
       @click.prevent="focusPageHeading"
     >
       Saltar al contenido
     </a>
-    <header class="sticky top-0 z-20 border-b border-line bg-surface">
+    <header class="sticky top-0 z-20 bg-surface shadow-sm">
       <div class="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4 sm:h-16 sm:gap-10 sm:px-10">
         <RouterLink
           to="/cambiar"
@@ -72,7 +72,7 @@ async function logout() {
           <AppButton variant="secondary" :loading="loggingOut" @click="logout">
             <svg
               v-if="!loggingOut"
-              class="size-4"
+              class="size-4 transition-transform duration-200 ease-out group-hover/btn:translate-x-0.5"
               viewBox="0 0 24 24"
               fill="none"
               stroke="currentColor"
@@ -101,9 +101,9 @@ async function logout() {
     </header>
 
     <main id="contenido" class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-10 sm:py-10">
-      <!-- Keyed by path: each page rises in; the focus move still finds the new heading. -->
+      <!-- Keyed by path: each page fades in; the focus move still finds the new heading. -->
       <RouterView v-slot="{ Component, route }">
-        <component :is="Component" :key="route.path" class="animate-rise" />
+        <component :is="Component" :key="route.path" class="animate-fade" />
       </RouterView>
     </main>
   </div>

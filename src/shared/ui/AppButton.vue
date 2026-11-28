@@ -2,7 +2,8 @@
 withDefaults(
   defineProps<{
     type?: 'button' | 'submit'
-    variant?: 'primary' | 'secondary'
+    /** surface: white (the card color in dark) with brand text, for tinted panels. */
+    variant?: 'primary' | 'secondary' | 'surface'
     /** Shows a spinner and blocks new clicks while an action runs. */
     loading?: boolean
     disabled?: boolean
@@ -17,10 +18,12 @@ withDefaults(
     :disabled="disabled || loading"
     :aria-busy="loading || undefined"
     :class="[
-      'inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-[15px] active:scale-[0.98] disabled:cursor-not-allowed disabled:shadow-none disabled:active:scale-100',
+      'group/btn inline-flex h-11 items-center justify-center gap-2 rounded-lg px-5 text-[15px] transition-[background-color,border-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:active:scale-100',
       variant === 'primary'
-        ? 'bg-brand font-semibold text-on-brand hover:-translate-y-px hover:bg-brand-hover hover:shadow-lift disabled:translate-y-0 disabled:bg-disabled disabled:text-disabled-ink'
-        : 'border border-line-strong bg-surface font-medium text-ink hover:border-brand hover:bg-brand-soft disabled:text-disabled-ink disabled:hover:border-line-strong disabled:hover:bg-surface',
+        ? 'bg-brand font-semibold text-on-brand shadow-sm hover:bg-brand-hover hover:shadow-md disabled:bg-disabled disabled:text-disabled-ink disabled:shadow-none'
+        : variant === 'surface'
+          ? 'bg-surface font-semibold text-brand-ink shadow-sm hover:shadow-md disabled:text-disabled-ink disabled:shadow-none'
+          : 'bg-brand-soft font-semibold text-brand-ink shadow-sm hover:bg-brand/20 hover:shadow-md disabled:bg-disabled disabled:text-disabled-ink disabled:shadow-none disabled:hover:bg-disabled',
     ]"
   >
     <svg

@@ -67,7 +67,7 @@ function applyShortcut(shortcut: RangeShortcut) {
     aria-label="Filtros"
     novalidate
     :class="[
-      'card flex flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5',
+      'card relative z-10 flex animate-rise flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5',
       canChooseUser &&
         'lg:grid lg:grid-cols-[11rem_11rem_minmax(0,1fr)_auto] lg:gap-x-3 lg:gap-y-2.5',
     ]"
@@ -106,7 +106,7 @@ function applyShortcut(shortcut: RangeShortcut) {
         :key="shortcut.id"
         type="button"
         :aria-pressed="isApplied(shortcut)"
-        class="h-11 rounded-full border px-3.5 sm:h-9 sm:px-3 text-[13px] aria-pressed:border-brand aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-ink aria-[pressed=false]:border-line-strong aria-[pressed=false]:bg-surface aria-[pressed=false]:font-medium aria-[pressed=false]:hover:bg-canvas"
+        class="h-11 rounded-full px-3.5 text-[13px] transition-colors duration-200 sm:h-9 sm:px-3 aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-ink aria-[pressed=false]:bg-canvas aria-[pressed=false]:font-medium aria-[pressed=false]:text-muted aria-[pressed=false]:hover:bg-brand-soft aria-[pressed=false]:hover:text-brand-ink dark:aria-[pressed=false]:bg-surface-muted"
         @click="applyShortcut(shortcut)"
       >
         {{ shortcut.label }}

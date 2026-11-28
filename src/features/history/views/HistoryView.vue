@@ -132,7 +132,7 @@ function showOwn() {
     <section
       aria-labelledby="history-results-title"
       :aria-busy="loading"
-      class="card animate-rise overflow-hidden [animation-delay:90ms]"
+      class="card animate-rise overflow-hidden [animation-delay:80ms]"
     >
       <h2 id="history-results-title" class="sr-only">
         {{ query.userId ? `Operaciones del usuario ${viewedLabel}` : 'Operaciones' }}
