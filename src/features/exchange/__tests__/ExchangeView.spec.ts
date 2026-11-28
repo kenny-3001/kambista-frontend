@@ -259,6 +259,67 @@ describe('ExchangeView', () => {
       expect(buttons[0]!.classes()).toContain('order-2')
     })
 
+    it('asks for the rate again before registering, and registers when it did not change', async () => {
+      const { wrapper, requests } = await renderExchange()
+      const rateRequests = () => requests.filter((r) => r.url.pathname.endsWith('/exchange-rate'))
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      const before = rateRequests().length
+      await review(wrapper)
+
+      expect(rateRequests().length).toBe(before + 1)
+      expect(transactionRequests(requests)).toHaveLength(1)
+    })
+
+    it('does not register with a rate that changed during the review: it shows it and asks again', async () => {
+      let venta = 3.496
+      const { wrapper, requests } = await renderExchange({
+        rate: () => json(200, { ...RATE, venta }),
+      })
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      venta = 3.51
+      await review(wrapper)
+
+      expect(transactionRequests(requests)).toHaveLength(0)
+      const summary = reviewPanel(wrapper)
+      expect(summary.get('[role="status"]').text()).toBe(
+        'El tipo de cambio cambió de 3.496 a 3.510 mientras revisabas. Los montos ya están actualizados: revísalos y confirma de nuevo.',
+      )
+      expect(summary.text()).toContain('Recibes (estimado)S/ 351.00')
+      expect(document.activeElement?.id).toBe('exchange-review-title')
+
+      await review(wrapper)
+      expect(transactionRequests(requests)).toHaveLength(1)
+      expect(wrapper.find('[aria-labelledby="exchange-review-title"]').exists()).toBe(false)
+    })
+
+    it('does not register if the summary is left while the rate is checked', async () => {
+      let answer: (response: Response) => void = () => {}
+      let checking = false
+      const { wrapper, requests } = await renderExchange({
+        rate: () =>
+          checking
+            ? new Promise<Response>((resolve) => {
+                answer = resolve
+              })
+            : json(200, RATE),
+      })
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      checking = true
+      await wrapper.get('form').trigger('submit')
+      await reviewPanel(wrapper).trigger('keydown', { key: 'Escape' })
+      answer(json(200, RATE))
+      await flushPromises()
+
+      expect(transactionRequests(requests)).toHaveLength(0)
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+    })
+
     it('registers only on the second step', async () => {
       const { wrapper, requests } = await renderExchange()
 

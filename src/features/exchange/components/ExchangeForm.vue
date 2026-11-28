@@ -25,7 +25,14 @@ import {
 import { amountHint, EXCHANGE_MESSAGES, validateExchange, type ExchangeForm } from '../validation'
 import CurrencySelect from './CurrencySelect.vue'
 
-const props = defineProps<{ rate: ExchangeRateDto | null }>()
+const props = defineProps<{
+  rate: ExchangeRateDto | null
+  /**
+   * Asks for the rate in force again (it updates `rate`). Called right
+   * before registering, to catch a rate that changed during the review.
+   */
+  refreshRate?: () => Promise<void>
+}>()
 const emit = defineEmits<{
   created: [transaction: TransactionDto]
   /** The SUNAT price the operation on screen uses, for the rate card. */
@@ -238,7 +245,22 @@ function swapCurrencies() {
   form.values.monedaDestino = monedaOrigen
 }
 
+/**
+ * The price the summary was shown with, and the change found on confirming,
+ * if any. The API applies the rate in force when it registers (as the
+ * statement asks); checking it first means the person never confirms a
+ * summary with a price that is no longer the one in force.
+ */
+const reviewedPrice = ref<number | null>(null)
+const rateChange = ref<{ before: number; now: number } | null>(null)
+
+function currentPrice(): number | null {
+  const from = form.values.monedaOrigen
+  return prices.value && isCurrency(from) ? appliedRate(from, prices.value) : null
+}
+
 async function backToEdit() {
+  rateChange.value = null
   step.value = 'edit'
   await nextTick()
   amountInput.value?.focus()
@@ -253,20 +275,43 @@ async function submit() {
 
   // Without a rate there is no summary to show: the API explains why.
   if (step.value === 'edit' && preview.value) {
+    reviewedPrice.value = currentPrice()
+    rateChange.value = null
     step.value = 'review'
     await nextTick()
     reviewTitle.value?.focus()
     return
   }
 
+  submitting.value = true
+  // The rate may have changed since the summary was shown: ask for it again,
+  // and if the price moved, show the new amounts and ask to confirm again.
+  if (step.value === 'review' && props.refreshRate) {
+    await props.refreshRate()
+    // Left the summary meanwhile (Escape): nothing is registered.
+    if (step.value !== 'review') {
+      submitting.value = false
+      return
+    }
+    const now = currentPrice()
+    if (reviewedPrice.value !== null && now !== null && now !== reviewedPrice.value) {
+      rateChange.value = { before: reviewedPrice.value, now }
+      reviewedPrice.value = now
+      submitting.value = false
+      await nextTick()
+      reviewTitle.value?.focus()
+      return
+    }
+  }
+
   const { monto, monedaOrigen, monedaDestino } = form.values
   const amount = normalizeAmount(monto)
   // Already guaranteed by the validation; narrows the types for the request.
   if (!amount || !isCurrency(monedaOrigen) || !isCurrency(monedaDestino)) {
+    submitting.value = false
     return
   }
 
-  submitting.value = true
   try {
     const transaction = await exchangeApi.createTransaction({
       monedaOrigen,
@@ -274,6 +319,7 @@ async function submit() {
       monto: Number(amount),
     })
     step.value = 'edit'
+    rateChange.value = null
     emit('created', transaction)
     form.reset({ monedaOrigen, monedaDestino })
     driver.value = 'send'
@@ -466,6 +512,11 @@ async function submit() {
         >
           Revisa tu operación
         </h3>
+        <AlertMessage v-if="rateChange" tone="warning">
+          El tipo de cambio cambió de {{ formatRate(rateChange.before) }} a
+          {{ formatRate(rateChange.now) }} mientras revisabas. Los montos ya están actualizados:
+          revísalos y confirma de nuevo.
+        </AlertMessage>
         <dl class="flex flex-col gap-2.5 text-sm">
           <div class="flex items-baseline justify-between gap-4">
             <dt class="text-muted">Envías</dt>

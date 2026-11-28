@@ -78,6 +78,8 @@ Cada funcionalidad agrupa su API, componentes, composables, vistas y pruebas. La
 - Se acepta la coma decimal (`500,50`), pero no una coma que podría separar miles (`1,500`, que la app muestra como `1,500.00`): en lugar de adivinar, se pide escribir `1500.50`.
 - El estimado se calcula igual que la API: USD → PEN `monto × venta`, PEN → USD `monto ÷ compra`, con decimal.js y redondeo `ROUND_HALF_UP` a 2 decimales. Con números de JavaScript, `155 × 3.739` daría `579.54` en lugar de `579.55`. El monto que se muestra al confirmar es siempre el que registró la API.
 - El tipo de cambio se consulta cada 30 segundos, la misma frecuencia con que la API guarda uno nuevo. Se pausa con la pestaña oculta y se actualiza al volver. Si una actualización falla, se sigue mostrando el último tipo conocido, marcado como "Sin actualizar".
+- **Si la tasa cambia al confirmar.** La API aplica el tipo de cambio más reciente en el momento de registrar, como pide el enunciado. Justo antes de registrar, el formulario vuelve a consultarlo: si cambió desde que se mostró el resumen, no registra; avisa "El tipo de cambio cambió de 3.465 a 3.470", actualiza los montos y pide confirmar otra vez. Así nadie confirma un resumen con una tasa que ya no rige.
+- **Mejora posible en producción: congelar la cotización.** Una casa de cambio real suele reservar la tasa unos segundos (una cotización con expiración y de un solo uso). No se hizo aquí porque cambiaría el contrato de `POST /v1/transactions` y la regla del enunciado de usar el tipo de cambio más reciente; además, la tasa de SUNAT cambia una vez al día, así que el aviso anterior cubre el caso.
 
 ### Historial
 

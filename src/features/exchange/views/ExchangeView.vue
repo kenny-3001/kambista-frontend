@@ -66,6 +66,7 @@ async function showCreated(transaction: TransactionDto) {
       <ExchangeForm
         class="lg:col-start-1 lg:row-span-2 lg:row-start-1"
         :rate="rate"
+        :refresh-rate="reload"
         @created="showCreated"
         @applied="applied = $event"
       />
