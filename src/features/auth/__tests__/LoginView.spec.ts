@@ -78,7 +78,10 @@ describe('LoginView', () => {
     const { requests } = mockApi({ 'POST /auth/login': () => json(200, apiSession()) })
     const { wrapper, waitForRoute } = await renderApp('/login')
 
-    await fillAndSubmit(wrapper, '  juan@example.com ', 'MiClave2024')
+    // Spaces are ignored in both fields: they never reach them.
+    await fillAndSubmit(wrapper, '  juan@example.com ', ' MiClave 2024 ')
+    expect((wrapper.get('#login-email').element as HTMLInputElement).value).toBe('juan@example.com')
+    expect((wrapper.get('#login-password').element as HTMLInputElement).value).toBe('MiClave2024')
 
     expect(requests[0]?.body).toEqual({ email: 'juan@example.com', password: 'MiClave2024' })
     await waitForRoute('/cambiar')
@@ -190,6 +193,9 @@ describe('LoginView', () => {
     expect(button.text()).toBe('Ingresando…')
     expect(button.attributes()).toHaveProperty('disabled')
     expect(button.attributes('aria-busy')).toBe('true')
+    // The spinner takes the place of the icon.
+    expect(button.findAll('svg')).toHaveLength(1)
+    expect(button.get('svg').classes()).toContain('animate-spin')
 
     answer(json(200, apiSession()))
     await flushPromises()
@@ -226,6 +232,38 @@ describe('LoginView', () => {
     expect(wrapper.get('[role="status"]').text()).toBe(
       'Tu cuenta fue creada. Inicia sesión para continuar.',
     )
+  })
+
+  it('marks each field and the button with an icon, hidden from screen readers', async () => {
+    mockApi({})
+    const { wrapper } = await renderApp('/login')
+    const iconOf = (id: string) => wrapper.get(`#${id}`).element.parentElement!.querySelector('svg')
+
+    expect(iconOf('login-email')?.dataset.icon).toBe('mail')
+    expect(iconOf('login-password')?.dataset.icon).toBe('lock')
+    expect(wrapper.get('#login-email').classes()).toContain('pl-11')
+    const button = wrapper.get('button[type="submit"]')
+    expect(button.text()).toBe('Ingresar')
+    expect(button.get('svg').attributes('aria-hidden')).toBe('true')
+    expect(button.get('svg').classes()).not.toContain('animate-spin')
+  })
+
+  it('keeps each label inside its field, right after the input, so it can move up', async () => {
+    mockApi({})
+    const { wrapper } = await renderApp('/login')
+
+    for (const [id, text] of [
+      ['login-email', 'Email'],
+      ['login-password', 'Contraseña'],
+    ]) {
+      const input = wrapper.get(`#${id}`)
+      // An empty placeholder tells the label whether the field is empty.
+      expect(input.attributes('placeholder')).toBe(' ')
+      const label = input.element.nextElementSibling
+      expect(label?.tagName).toBe('LABEL')
+      expect(label?.getAttribute('for')).toBe(id)
+      expect(label?.textContent?.trim()).toBe(text)
+    }
   })
 
   it('lets the user see the password while typing it', async () => {

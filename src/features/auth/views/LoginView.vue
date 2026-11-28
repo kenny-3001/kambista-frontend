@@ -12,7 +12,7 @@ import FormField from '@/shared/ui/FormField.vue'
 import { safeRedirect } from '../auth-guard'
 import AuthLayout from '../components/AuthLayout.vue'
 import { useSessionStore } from '../stores/session'
-import { validateLogin, type LoginForm } from '../validation'
+import { type LoginForm, loginPassword, validateLogin } from '../validation'
 
 const session = useSessionStore()
 const route = useRoute()
@@ -49,7 +49,7 @@ async function submit() {
 
   submitting.value = true
   try {
-    await session.login(form.values.email.trim(), form.values.password)
+    await session.login(form.values.email.trim(), loginPassword(form.values.password))
     await router.replace(safeRedirect(route.query.redirect))
   } catch (error) {
     if (isApiError(error) && error.code === 'VALIDATION_ERROR' && form.applyServerErrors(error)) {
@@ -77,21 +77,40 @@ async function submit() {
       <FormField
         :id="fieldIds.email"
         v-model="form.values.email"
+        floating
         label="Email"
         type="email"
         autocomplete="email"
+        icon="mail"
+        no-spaces
         :error="form.errors.value.email"
       />
       <FormField
         :id="fieldIds.password"
         v-model="form.values.password"
+        floating
         label="Contraseña"
         type="password"
         autocomplete="current-password"
+        icon="lock"
+        no-spaces
         revealable
         :error="form.errors.value.password"
       />
       <AppButton type="submit" class="mt-1" :loading="submitting">
+        <svg
+          v-if="!submitting"
+          class="size-4.5 transition-transform duration-200 ease-out group-hover/btn:translate-x-0.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />
+        </svg>
         {{ submitting ? 'Ingresando…' : 'Ingresar' }}
       </AppButton>
     </form>

@@ -85,7 +85,7 @@ async function submit() {
   <AuthLayout>
     <div class="flex flex-col gap-1.5">
       <h1 class="text-2xl font-bold tracking-tight">Crear cuenta</h1>
-      <p class="text-sm text-muted">Solo toma un minuto.</p>
+      <p class="text-sm text-muted">Con tu cuenta registras cambios y consultas tu historial.</p>
     </div>
 
     <AlertMessage v-if="failure" :tone="failure.tone">{{ failure.message }}</AlertMessage>
@@ -94,25 +94,33 @@ async function submit() {
       <FormField
         :id="fieldIds.nombre"
         v-model="form.values.nombre"
+        floating
         label="Nombre completo"
         autocomplete="name"
+        icon="user"
         :error="form.errors.value.nombre"
       />
       <FormField
         :id="fieldIds.email"
         v-model="form.values.email"
+        floating
         label="Email"
         type="email"
         autocomplete="email"
+        icon="mail"
+        no-spaces
         :error="form.errors.value.email"
       />
       <div class="flex flex-col gap-2">
         <FormField
           :id="fieldIds.password"
           v-model="form.values.password"
+          floating
           label="Contraseña"
           type="password"
           autocomplete="new-password"
+          icon="lock"
+          no-spaces
           revealable
           described-by="register-password-rules"
           :error="form.errors.value.password"
@@ -151,13 +159,30 @@ async function submit() {
       <FormField
         :id="fieldIds.confirmacion"
         v-model="form.values.confirmacion"
+        floating
         label="Confirmar contraseña"
         type="password"
         autocomplete="new-password"
+        icon="lock"
+        no-spaces
         revealable
         :error="form.errors.value.confirmacion"
       />
       <AppButton type="submit" class="mt-1" :loading="submitting">
+        <svg
+          v-if="!submitting"
+          class="size-4.5 transition-transform duration-200 ease-out group-hover/btn:translate-x-0.5"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <circle cx="9" cy="8" r="4" />
+          <path d="M2 21a7 7 0 0 1 14 0M19 8v6M16 11h6" />
+        </svg>
         {{ submitting ? 'Creando cuenta…' : 'Crear cuenta' }}
       </AppButton>
     </form>

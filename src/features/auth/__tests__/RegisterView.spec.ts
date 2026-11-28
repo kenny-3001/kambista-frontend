@@ -51,10 +51,55 @@ describe('RegisterView', () => {
       { text: 'Al menos 8 caracteres (pendiente)', met: false },
       { text: 'Al menos una letra (pendiente)', met: false },
       { text: 'Al menos un número (pendiente)', met: false },
+      { text: 'Sin espacios (pendiente)', met: false },
     ])
     expect(wrapper.get('#register-password').attributes('aria-describedby')).toBe(
       'register-password-rules',
     )
+  })
+
+  it('marks each field and the button with an icon', async () => {
+    mockApi({})
+    const { wrapper } = await renderApp('/registro')
+    const iconOf = (id: string) =>
+      (wrapper.get(`#${id}`).element.parentElement!.querySelector('svg') as SVGElement | null)
+        ?.dataset.icon
+
+    expect(
+      ['register-name', 'register-email', 'register-password', 'register-password-confirm'].map(
+        iconOf,
+      ),
+    ).toEqual(['user', 'mail', 'lock', 'lock'])
+    const button = wrapper.get('button[type="submit"]')
+    expect(button.text()).toBe('Crear cuenta')
+    expect(button.get('svg').attributes('aria-hidden')).toBe('true')
+  })
+
+  it('ignores spaces in the email, the password and its confirmation', async () => {
+    const { requests } = mockApi({
+      'POST /auth/register': registered,
+      'POST /auth/login': () => json(200, apiSession()),
+    })
+    const { wrapper } = await renderApp('/registro')
+
+    await fillAndSubmit(
+      wrapper,
+      'Juan Pérez',
+      ' juan @example.com ',
+      'Mi Clave 2024 ',
+      ' MiClave2024',
+    )
+
+    for (const id of ['register-email', 'register-password', 'register-password-confirm']) {
+      expect((wrapper.get(`#${id}`).element as HTMLInputElement).value).not.toMatch(/\s/)
+    }
+    // The name keeps its spaces.
+    expect((wrapper.get('#register-name').element as HTMLInputElement).value).toBe('Juan Pérez')
+    expect(requests[0]?.body).toEqual({
+      nombre: 'Juan Pérez',
+      email: 'juan@example.com',
+      password: 'MiClave2024',
+    })
   })
 
   it('ticks off each rule while the password is typed', async () => {
@@ -62,14 +107,20 @@ describe('RegisterView', () => {
     const { wrapper } = await renderApp('/registro')
 
     await wrapper.get('#register-password').setValue('clave')
-    expect(rules(wrapper).map((rule) => rule.met)).toEqual([false, true, false])
+    expect(rules(wrapper).map((rule) => rule.met)).toEqual([false, true, false, true])
 
     await wrapper.get('#register-password').setValue('clave2024')
     expect(rules(wrapper)).toEqual([
       { text: 'Al menos 8 caracteres (cumplido)', met: true },
       { text: 'Al menos una letra (cumplido)', met: true },
       { text: 'Al menos un número (cumplido)', met: true },
+      { text: 'Sin espacios (cumplido)', met: true },
     ])
+
+    // A space is ignored: it never reaches the field, so it does not count.
+    await wrapper.get('#register-password').setValue('clave 2024')
+    expect((wrapper.get('#register-password').element as HTMLInputElement).value).toBe('clave2024')
+    expect(rules(wrapper).map((rule) => rule.met)).toEqual([true, true, true, true])
   })
 
   it('marks in red the rules still missing once the form was sent', async () => {
@@ -81,11 +132,11 @@ describe('RegisterView', () => {
         .map((rule) => rule.classes().includes('text-danger'))
 
     await wrapper.get('#register-password').setValue('clave')
-    expect(inRed()).toEqual([false, false, false])
+    expect(inRed()).toEqual([false, false, false, false])
 
     await fillAndSubmit(wrapper, 'Juan Pérez', 'juan@example.com', 'clave')
 
-    expect(inRed()).toEqual([true, false, true])
+    expect(inRed()).toEqual([true, false, true, false])
   })
 
   it('asks for the password twice and says when they differ', async () => {

@@ -1,10 +1,27 @@
 import { describe, expect, it } from 'vitest'
 
-import { AUTH_MESSAGES, passwordRequirements, validateLogin, validateRegister } from '../validation'
+import {
+  AUTH_MESSAGES,
+  loginPassword,
+  passwordRequirements,
+  validateLogin,
+  validateRegister,
+} from '../validation'
 
 describe('validateLogin', () => {
   it('accepts a complete form', () => {
     expect(validateLogin({ email: ' juan@example.com ', password: 'x' })).toEqual({})
+  })
+
+  it('takes a password of only spaces as empty', () => {
+    expect(validateLogin({ email: 'juan@example.com', password: '   ' }).password).toBe(
+      AUTH_MESSAGES.passwordRequired,
+    )
+  })
+
+  it('drops the spaces around the password on login, and nothing else', () => {
+    expect(loginPassword('  MiClave2024 ')).toBe('MiClave2024')
+    expect(loginPassword('MiClave2024')).toBe('MiClave2024')
   })
 
   it('requires both fields', () => {
@@ -56,6 +73,8 @@ describe('validateRegister', () => {
     ['fewer than 8 characters', 'abc1234', AUTH_MESSAGES.passwordTooShort],
     ['no letter', '12345678', AUTH_MESSAGES.passwordNoLetter],
     ['no number', 'contraseña', AUTH_MESSAGES.passwordNoDigit],
+    ['a space', 'mi clave 2024', AUTH_MESSAGES.passwordHasSpaces],
+    ['a space at the end', 'MiClave2024 ', AUTH_MESSAGES.passwordHasSpaces],
   ])('rejects a password with %s, as the server does', (_label, password, message) => {
     expect(validateRegister(withPassword(password)).password).toBe(message)
   })
@@ -91,9 +110,10 @@ describe('passwordRequirements', () => {
 
   it('ticks each rule as it is met', () => {
     expect(met('')).toEqual([])
-    expect(met('abc')).toEqual(['letter'])
-    expect(met('abc1')).toEqual(['letter', 'digit'])
-    expect(met('abcdefg1')).toEqual(['length', 'letter', 'digit'])
-    expect(met('12345678')).toEqual(['length', 'digit'])
+    expect(met('abc')).toEqual(['letter', 'spaces'])
+    expect(met('abc1')).toEqual(['letter', 'digit', 'spaces'])
+    expect(met('abcdefg1')).toEqual(['length', 'letter', 'digit', 'spaces'])
+    expect(met('12345678')).toEqual(['length', 'digit', 'spaces'])
+    expect(met('mi clave 2024')).toEqual(['length', 'letter', 'digit'])
   })
 })
