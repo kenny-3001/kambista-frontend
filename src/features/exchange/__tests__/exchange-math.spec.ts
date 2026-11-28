@@ -68,6 +68,11 @@ describe('sanitizeAmountInput (what the amount field keeps)', () => {
     ['an amount as the app shows it', '$ 1,500.50', '1500.50'],
     ['a large one, with groups', 'S/ 1,234,567.89', '1234567.89'],
     ['only letters', 'abc', ''],
+    ['soles written as S/.', 'S/. 100', '100'],
+    ['S/. stuck to the amount', 'S/.100.50', '100.50'],
+    ['dollars written as US$', 'US$ 20', '20'],
+    ['a currency code', '100.50 PEN', '100.50'],
+    ['a currency code first', 'USD 1,500.50', '1500.50'],
   ])('keeps only the numbers of %s', (_label, typed, kept) => {
     expect(sanitizeAmountInput(typed)).toBe(kept)
   })

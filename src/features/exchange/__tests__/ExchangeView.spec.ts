@@ -320,6 +320,67 @@ describe('ExchangeView', () => {
       expect(reviewPanel(wrapper).exists()).toBe(false)
     })
 
+    it('never registers without a rate on screen, and says why until it arrives', async () => {
+      let available = false
+      const { wrapper, requests } = await renderExchange({
+        rate: () =>
+          available
+            ? json(200, RATE)
+            : apiError(503, 'EXCHANGE_RATE_NOT_AVAILABLE', 'No hay un tipo de cambio todavía.'),
+      })
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+
+      expect(transactionRequests(requests)).toHaveLength(0)
+      expect(reviewPanel(wrapper).exists()).toBe(false)
+      expect(wrapper.get('[aria-labelledby="exchange-form-title"]').text()).toContain(
+        'Todavía no tenemos el tipo de cambio, así que no podemos mostrarte el resumen.',
+      )
+
+      // "Reintentar" brings the rate: the notice goes away.
+      available = true
+      await wrapper.get('[aria-labelledby="rate-title"] button').trigger('click')
+      await flushPromises()
+      expect(wrapper.get('[aria-labelledby="exchange-form-title"]').text()).not.toContain(
+        'Todavía no tenemos el tipo de cambio',
+      )
+    })
+
+    it('keeps the summary while the operation is being registered, even with Escape', async () => {
+      let answer: (response: Response) => void = () => {}
+      const { wrapper, requests } = await renderExchange({
+        transactions: () =>
+          new Promise<Response>((resolve) => {
+            answer = resolve
+          }),
+      })
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+      await review(wrapper)
+      expect(transactionRequests(requests)).toHaveLength(1)
+
+      await reviewPanel(wrapper).trigger('keydown', { key: 'Escape' })
+      expect(reviewPanel(wrapper).exists()).toBe(true)
+
+      answer(
+        json(201, {
+          id: 'tx-1',
+          monedaOrigen: 'USD',
+          monedaDestino: 'PEN',
+          monto: 100,
+          montoCambiado: 349.6,
+          tipoCambio: 3.496,
+          fecha: '2026-11-26T13:12:00.000Z',
+        }),
+      )
+      await flushPromises()
+      expect(wrapper.get('[aria-labelledby="last-operation-title"]').text()).toContain(
+        '$ 100.00 → S/ 349.60',
+      )
+    })
+
     it('registers only on the second step', async () => {
       const { wrapper, requests } = await renderExchange()
 

@@ -46,6 +46,9 @@ export function appliedSide(from: string, to: string): 'buy' | 'sell' | null {
   return null
 }
 
+/** Ways of writing the currency that may come with a pasted amount. */
+const CURRENCY_MARKS = /S\/\.?|US\$|\$|\b(?:USD|PEN)\b/gi
+
 /** "1,500.50": commas that clearly group thousands, with a decimal point. */
 const GROUPED_WITH_POINT = /^\d{1,3}(?:,\d{3})+\.\d*$/
 
@@ -56,7 +59,8 @@ const GROUPED_WITH_POINT = /^\d{1,3}(?:,\d{3})+\.\d*$/
  * so the validation can explain the limit.
  */
 export function sanitizeAmountInput(raw: string): string {
-  let value = raw.replace(/[^\d.,]/g, '')
+  // "S/." keeps a point that would turn "S/. 100" into ".100" (S/ 0.10).
+  let value = raw.replace(CURRENCY_MARKS, '').replace(/[^\d.,]/g, '')
   if (GROUPED_WITH_POINT.test(value)) value = value.replace(/,/g, '')
   const [whole = '', ...rest] = value.split('.')
   return rest.length > 0 ? `${whole}.${rest.join('')}` : whole

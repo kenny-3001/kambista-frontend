@@ -54,6 +54,8 @@ const fieldIds: Record<keyof ExchangeForm, string> = {
 }
 const failure = ref<FormAlert | null>(null)
 const submitting = ref(false)
+/** The request that registers is on its way: it can no longer be called back. */
+const registering = ref(false)
 
 /**
  * Sending is two steps: the form, then a summary to confirm. Money moves
@@ -159,6 +161,14 @@ function onReceiveInput(event: Event) {
   receiveRaw.value = keepOnlyAmount(event.target as HTMLInputElement)
 }
 
+const NO_RATE_MESSAGE =
+  'Todavía no tenemos el tipo de cambio, así que no podemos mostrarte el resumen. Espera unos segundos o pulsa "Reintentar" en el tipo de cambio.'
+
+// Once the rate arrives, the notice about waiting for it no longer applies.
+watch(prices, (current) => {
+  if (current && failure.value?.message === NO_RATE_MESSAGE) failure.value = null
+})
+
 const RECEIVE_MESSAGES = {
   notANumber: 'Lo que recibes debe ser un número',
   tooManyDecimals: `Lo que recibes admite como máximo ${AMOUNT_MAX_DECIMALS} decimales`,
@@ -260,6 +270,10 @@ function currentPrice(): number | null {
 }
 
 async function backToEdit() {
+  // Once the operation is sent it goes ahead: Escape no longer hides the
+  // summary as if it had been cancelled. While the rate is still being
+  // checked nothing was sent, so it can still go back.
+  if (registering.value) return
   rateChange.value = null
   step.value = 'edit'
   await nextTick()
@@ -273,7 +287,12 @@ async function submit() {
     return
   }
 
-  // Without a rate there is no summary to show: the API explains why.
+  // Without a rate there is no summary to confirm: nothing is registered.
+  if (!prices.value) {
+    failure.value = { tone: 'warning', message: NO_RATE_MESSAGE }
+    return
+  }
+
   if (step.value === 'edit' && preview.value) {
     reviewedPrice.value = currentPrice()
     rateChange.value = null
@@ -312,6 +331,7 @@ async function submit() {
     return
   }
 
+  registering.value = true
   try {
     const transaction = await exchangeApi.createTransaction({
       monedaOrigen,
@@ -343,6 +363,7 @@ async function submit() {
     }
     await form.focusFirstInvalid(fieldIds)
   } finally {
+    registering.value = false
     submitting.value = false
   }
 }
