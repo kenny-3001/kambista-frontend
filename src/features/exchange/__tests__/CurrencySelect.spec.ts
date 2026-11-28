@@ -108,6 +108,31 @@ describe('CurrencySelect', () => {
     expect(document.activeElement?.id).toBe('currency')
   })
 
+  it('stays open on a blur with no target, as Safari gives on clicks', async () => {
+    const { wrapper } = render()
+
+    await button(wrapper).trigger('click')
+    await flushPromises()
+    await listbox(wrapper).trigger('focusout', { relatedTarget: null })
+
+    expect(listbox(wrapper).exists()).toBe(true)
+    // Its own button closes it, without opening it again.
+    await button(wrapper).trigger('click')
+    await flushPromises()
+    expect(listbox(wrapper).exists()).toBe(false)
+  })
+
+  it('closes on a click anywhere else', async () => {
+    const { wrapper } = render()
+
+    await button(wrapper).trigger('click')
+    await flushPromises()
+    wrapper.get('#elsewhere').element.dispatchEvent(new Event('pointerdown', { bubbles: true }))
+    await flushPromises()
+
+    expect(listbox(wrapper).exists()).toBe(false)
+  })
+
   it('closes when the focus leaves it', async () => {
     const { wrapper } = render()
 

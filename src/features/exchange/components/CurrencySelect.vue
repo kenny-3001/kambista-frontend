@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 
 import {
   CURRENCIES,
@@ -83,11 +83,21 @@ function onListKeydown(event: KeyboardEvent) {
   }
 }
 
-// Leaving the picker (a click elsewhere, or Tab) closes the list.
+// Tab out of the picker, or a click anywhere else, closes the list. A blur
+// with no target is not enough: Safari does not focus a clicked button, so
+// clicking the picker's own button would close the list and reopen it.
 function onFocusOut(event: FocusEvent) {
   const next = event.relatedTarget as Node | null
-  if (!next || !root.value?.contains(next)) open.value = false
+  if (next && !root.value?.contains(next)) open.value = false
 }
+function onPointerDown(event: PointerEvent) {
+  if (open.value && !root.value?.contains(event.target as Node)) open.value = false
+}
+watch(open, (isOpen) => {
+  if (isOpen) document.addEventListener('pointerdown', onPointerDown)
+  else document.removeEventListener('pointerdown', onPointerDown)
+})
+onBeforeUnmount(() => document.removeEventListener('pointerdown', onPointerDown))
 </script>
 
 <template>
