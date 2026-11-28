@@ -68,7 +68,7 @@ const highlights = [
 
       <BrandMark size="lg" class="animate-fade lg:hidden" />
       <div
-        class="flex w-full max-w-[420px] animate-rise flex-col gap-5 rounded-2xl bg-surface p-6 shadow-float [animation-delay:60ms] sm:p-8"
+        class="flex w-full max-w-[420px] animate-rise flex-col gap-5 rounded-2xl bg-surface p-6 shadow-(--elevation-float) [animation-delay:60ms] sm:p-8"
       >
         <slot />
       </div>

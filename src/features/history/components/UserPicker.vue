@@ -263,7 +263,7 @@ onBeforeUnmount(() => {
     <Transition name="listbox">
       <div
         v-if="open"
-        class="card absolute top-full right-0 left-0 z-30 mt-1.5 max-h-72 origin-top overflow-y-auto p-1.5 shadow-lift"
+        class="card absolute top-full right-0 left-0 z-30 mt-1.5 max-h-72 origin-top overflow-y-auto p-1.5 shadow-(--elevation-lift)"
       >
         <ul :id="listboxId" role="listbox" :aria-label="label" class="flex flex-col gap-0.5">
           <li

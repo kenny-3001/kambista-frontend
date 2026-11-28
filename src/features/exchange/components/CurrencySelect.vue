@@ -141,7 +141,7 @@ function onFocusOut(event: FocusEvent) {
       tabindex="-1"
       :aria-labelledby="id"
       :aria-activedescendant="optionId(activeIndex)"
-      class="absolute top-full right-0 z-30 mt-2 flex w-60 origin-top animate-slide-down flex-col gap-0.5 rounded-xl bg-surface p-1.5 shadow-lift focus:outline-none"
+      class="absolute top-full right-0 z-30 mt-2 flex w-60 origin-top animate-slide-down flex-col gap-0.5 rounded-xl bg-surface p-1.5 shadow-(--elevation-lift) focus:outline-none"
       @keydown="onListKeydown"
     >
       <li
