@@ -46,6 +46,22 @@ export function appliedSide(from: string, to: string): 'buy' | 'sell' | null {
   return null
 }
 
+/** "1,500.50": commas that clearly group thousands, with a decimal point. */
+const GROUPED_WITH_POINT = /^\d{1,3}(?:,\d{3})+\.\d*$/
+
+/**
+ * What the amount field keeps of what is typed or pasted: digits and the
+ * decimal separators only, with a single point. "$ 1,500.50", as the app
+ * shows amounts, becomes "1500.50". Too many decimals or digits are kept,
+ * so the validation can explain the limit.
+ */
+export function sanitizeAmountInput(raw: string): string {
+  let value = raw.replace(/[^\d.,]/g, '')
+  if (GROUPED_WITH_POINT.test(value)) value = value.replace(/,/g, '')
+  const [whole = '', ...rest] = value.split('.')
+  return rest.length > 0 ? `${whole}.${rest.join('')}` : whole
+}
+
 /** USD → PEN uses the sell price; PEN → USD the buy price. */
 export function appliedRate(from: Currency, prices: RatePrices): number {
   return from === 'USD' ? prices.sell : prices.buy

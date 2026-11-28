@@ -61,8 +61,8 @@ const prices = computed(() =>
         v-for="price in prices"
         :key="price.side"
         :data-applied="applied === price.side || undefined"
-        class="flex items-baseline justify-between gap-2 rounded-md border px-3 py-2 transition-colors duration-200"
-        :class="applied === price.side ? 'border-brand bg-brand-soft' : 'border-line'"
+        class="flex items-baseline justify-between gap-2 rounded-md px-3 py-2 transition-colors duration-200"
+        :class="applied === price.side ? 'bg-brand-soft' : 'bg-canvas dark:bg-surface-muted'"
       >
         <dt class="text-xs text-muted">
           {{ price.label }}

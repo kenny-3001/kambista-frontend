@@ -50,6 +50,16 @@ async function renderExchange(overrides: { rate?: Handler; transactions?: Handle
 type Wrapper = Awaited<ReturnType<typeof renderExchange>>['wrapper']
 
 const amountInput = (wrapper: Wrapper) => wrapper.get('#exchange-amount')
+/** Picks a currency as a person does: opens the list and clicks the option. */
+const pickCurrency = async (wrapper: Wrapper, id: string, currency: string) => {
+  await wrapper.get(`#${id}`).trigger('click')
+  await flushPromises()
+  const option = wrapper
+    .findAll(`#${id}-listbox [role="option"]`)
+    .find((o) => o.text().includes(currency))
+  await option!.trigger('click')
+  await flushPromises()
+}
 const reviewPanel = (wrapper: Wrapper) => wrapper.find('[aria-labelledby="exchange-review-title"]')
 /** Sends the form once: shows the errors, or the summary to confirm. */
 const review = async (wrapper: Wrapper) => {
@@ -110,8 +120,8 @@ describe('ExchangeView', () => {
     await wrapper.get('button[aria-label="Invertir monedas"]').trigger('click')
     await amountInput(wrapper).setValue('500')
 
-    expect((wrapper.get('#exchange-from').element as HTMLSelectElement).value).toBe('PEN')
-    expect((wrapper.get('#exchange-to').element as HTMLSelectElement).value).toBe('USD')
+    expect(wrapper.get('#exchange-from').attributes('data-value')).toBe('PEN')
+    expect(wrapper.get('#exchange-to').attributes('data-value')).toBe('USD')
     expect(wrapper.get('output').text()).toBe('143.27')
     expect(wrapper.get('form dl').text()).toContain('500.00 ÷ 3.490')
   })
@@ -119,8 +129,8 @@ describe('ExchangeView', () => {
   it('lets the user pick each currency', async () => {
     const { wrapper, requests } = await renderExchange()
 
-    await wrapper.get('#exchange-from').setValue('PEN')
-    await wrapper.get('#exchange-to').setValue('USD')
+    await pickCurrency(wrapper, 'exchange-from', 'PEN')
+    await pickCurrency(wrapper, 'exchange-to', 'USD')
     await amountInput(wrapper).setValue('500')
     await submit(wrapper)
 
@@ -146,7 +156,7 @@ describe('ExchangeView', () => {
       const { wrapper, requests } = await renderExchange()
 
       await amountInput(wrapper).setValue('100')
-      await wrapper.get('#exchange-to').setValue('USD')
+      await pickCurrency(wrapper, 'exchange-to', 'USD')
       await submit(wrapper)
 
       expect(wrapper.get('#exchange-to-error').text()).toBe(EXCHANGE_MESSAGES.sameCurrency)
@@ -180,14 +190,14 @@ describe('ExchangeView', () => {
       const { wrapper } = await renderExchange()
 
       await amountInput(wrapper).setValue('100.555')
-      await wrapper.get('#exchange-to').setValue('USD')
+      await pickCurrency(wrapper, 'exchange-to', 'USD')
       await submit(wrapper)
       expect(wrapper.find('#exchange-amount-error').exists()).toBe(true)
       expect(wrapper.find('#exchange-to-error').exists()).toBe(true)
 
       await amountInput(wrapper).setValue('100.55')
       expect(wrapper.find('#exchange-amount-error').exists()).toBe(false)
-      await wrapper.get('#exchange-to').setValue('PEN')
+      await pickCurrency(wrapper, 'exchange-to', 'PEN')
       expect(wrapper.find('#exchange-to-error').exists()).toBe(false)
     })
   })
@@ -225,6 +235,22 @@ describe('ExchangeView', () => {
       expect(summary.text()).toContain('Tipo de cambioVenta 3.496')
       expect(document.activeElement?.id).toBe('exchange-review-title')
       expect(transactionRequests(requests)).toHaveLength(0)
+    })
+
+    it('offers to confirm or go back, each button with its icon', async () => {
+      const { wrapper } = await renderExchange()
+
+      await amountInput(wrapper).setValue('100')
+      await review(wrapper)
+
+      const buttons = reviewPanel(wrapper).findAll('button')
+      expect(buttons.map((b) => b.text())).toEqual(['Editar', 'Confirmar cambio'])
+      for (const b of buttons) {
+        expect(b.get('svg').attributes('aria-hidden')).toBe('true')
+      }
+      // On phones the confirmation comes first, above "Editar".
+      expect(buttons[1]!.classes()).toContain('order-1')
+      expect(buttons[0]!.classes()).toContain('order-2')
     })
 
     it('registers only on the second step', async () => {
@@ -300,7 +326,7 @@ describe('ExchangeView', () => {
       const { wrapper } = await renderExchange()
 
       await amountInput(wrapper).setValue('100')
-      await wrapper.get('#exchange-to').setValue('USD')
+      await pickCurrency(wrapper, 'exchange-to', 'USD')
 
       expect(wrapper.get('output').text()).toBe('Elige monedas distintas')
     })
@@ -344,6 +370,23 @@ describe('ExchangeView', () => {
     expect(transactionRequests(requests)[0]?.body).toMatchObject({ monto: 1500.5 })
   })
 
+  it('only lets numbers into the amount, typed or pasted', async () => {
+    const { wrapper, requests } = await renderExchange()
+    const input = amountInput(wrapper)
+
+    // While editing, the field shows exactly what it kept.
+    await input.trigger('focus')
+    await input.setValue('12a3b')
+    expect((input.element as HTMLInputElement).value).toBe('123')
+
+    await input.setValue('$ 1,500.50')
+    expect((input.element as HTMLInputElement).value).toBe('1500.50')
+    expect(wrapper.get('output').text()).toBe('5,245.75')
+
+    await submit(wrapper)
+    expect(transactionRequests(requests)[0]?.body).toMatchObject({ monto: 1500.5 })
+  })
+
   it('keeps an invalid amount as typed, so it can be fixed', async () => {
     const { wrapper } = await renderExchange()
     const input = amountInput(wrapper)
@@ -367,7 +410,7 @@ describe('ExchangeView', () => {
     await wrapper.get('button[aria-label="Invertir monedas"]').trigger('click')
     expect(applied()).toEqual([expect.stringContaining('Compra')])
 
-    await wrapper.get('#exchange-to').setValue('PEN')
+    await pickCurrency(wrapper, 'exchange-to', 'PEN')
     expect(applied()).toEqual([])
   })
 

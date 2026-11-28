@@ -12,11 +12,11 @@ defineProps<{ transaction: TransactionDto }>()
   <section
     role="status"
     aria-labelledby="last-operation-title"
-    class="card flex animate-pop flex-col gap-3 p-5 sm:p-6"
+    class="card flex animate-rise flex-col gap-3 p-5 sm:p-6"
   >
     <div class="flex items-center gap-2.5">
       <span
-        class="flex size-7 animate-pop items-center justify-center rounded-full bg-brand-soft text-brand [animation-delay:200ms]"
+        class="flex size-7 items-center justify-center rounded-full bg-brand-soft text-brand"
         aria-hidden="true"
       >
         <svg

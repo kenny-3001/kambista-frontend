@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { appliedRate, appliedSide, convert, normalizeAmount } from '../exchange-math'
+import {
+  appliedRate,
+  appliedSide,
+  convert,
+  normalizeAmount,
+  sanitizeAmountInput,
+} from '../exchange-math'
 
 const prices = { buy: 3.733, sell: 3.739 }
 
@@ -46,6 +52,29 @@ describe('appliedSide', () => {
   it('is null for a pair that cannot be exchanged', () => {
     expect(appliedSide('USD', 'USD')).toBeNull()
     expect(appliedSide('USD', '')).toBeNull()
+  })
+})
+
+describe('sanitizeAmountInput (what the amount field keeps)', () => {
+  it.each([
+    ['digits', '1500', '1500'],
+    ['letters and symbols', 'abc12x3!', '123'],
+    ['spaces', ' 1 500 ', '1500'],
+    ['a decimal point', '1500.50', '1500.50'],
+    ['a second point', '1.5.0', '1.50'],
+    ['a decimal comma', '100,50', '100,50'],
+    ['an amount as the app shows it', '$ 1,500.50', '1500.50'],
+    ['a large one, with groups', 'S/ 1,234,567.89', '1234567.89'],
+    ['only letters', 'abc', ''],
+  ])('keeps only the numbers of %s', (_label, typed, kept) => {
+    expect(sanitizeAmountInput(typed)).toBe(kept)
+  })
+
+  it('keeps what the validation must explain: too many decimals or digits', () => {
+    expect(sanitizeAmountInput('100.555')).toBe('100.555')
+    expect(sanitizeAmountInput('10000000')).toBe('10000000')
+    // Ambiguous: 1500 or 1.5? Kept, so the form asks how it was meant.
+    expect(sanitizeAmountInput('1,500')).toBe('1,500')
   })
 })
 

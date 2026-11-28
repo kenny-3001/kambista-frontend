@@ -4,7 +4,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { isApiError } from '@/shared/api/api-error'
 import { formatAmount, formatMoney, formatRate } from '@/shared/format'
 import { useForm } from '@/shared/forms/use-form'
-import { CURRENCIES, CURRENCY_NAMES, isCurrency } from '@/shared/money/currency'
+import { isCurrency } from '@/shared/money/currency'
 import AlertMessage from '@/shared/ui/AlertMessage.vue'
 import AppButton from '@/shared/ui/AppButton.vue'
 import { toFormAlert, type FormAlert } from '@/shared/ui/alert'
@@ -15,9 +15,11 @@ import {
   appliedSide,
   convert,
   normalizeAmount,
+  sanitizeAmountInput,
   type RatePrices,
 } from '../exchange-math'
 import { amountHint, validateExchange, type ExchangeForm } from '../validation'
+import CurrencySelect from './CurrencySelect.vue'
 
 const props = defineProps<{ rate: ExchangeRateDto | null }>()
 const emit = defineEmits<{
@@ -93,8 +95,17 @@ const shownAmount = computed(() => {
   return formatAmount(amount)
 })
 
+/** Only numbers get into the amount: anything else is dropped as typed or pasted. */
 function onAmountInput(event: Event) {
-  form.values.monto = (event.target as HTMLInputElement).value
+  const input = event.target as HTMLInputElement
+  const clean = sanitizeAmountInput(input.value)
+  if (clean !== input.value) {
+    // Keep the cursor after what was typed, minus what was dropped before it.
+    const caret = sanitizeAmountInput(input.value.slice(0, input.selectionStart ?? 0)).length
+    input.value = clean
+    input.setSelectionRange(caret, caret)
+  }
+  form.values.monto = clean
 }
 
 watch(
@@ -196,10 +207,10 @@ async function submit() {
         <label :for="fieldIds.monto" class="text-sm font-medium">Monto a cambiar</label>
         <div
           :class="[
-            'flex h-16 overflow-hidden rounded-[10px] bg-surface',
+            'flex h-16 rounded-xl border-b-2 bg-canvas transition-[background-color,border-color] duration-200 dark:bg-surface-muted',
             form.errors.value.monto || form.errors.value.monedaOrigen
-              ? 'border-[1.5px] border-danger'
-              : 'border border-line-strong',
+              ? 'border-danger focus-within:bg-brand-soft/60 dark:focus-within:bg-brand-soft/60'
+              : 'border-transparent focus-within:border-brand focus-within:bg-brand-soft/60 hover:not-focus-within:bg-line/60 dark:hover:not-focus-within:bg-line dark:focus-within:bg-brand-soft/60',
           ]"
         >
           <input
@@ -212,25 +223,19 @@ async function submit() {
             :aria-invalid="form.errors.value.monto ? 'true' : undefined"
             :aria-describedby="form.errors.value.monto ? 'exchange-amount-error' : undefined"
             :class="[
-              'min-w-0 flex-1 px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-line-strong focus-visible:outline-offset-[-2px]',
-              form.errors.value.monto && 'focus-visible:outline-danger',
+              'min-w-0 flex-1 bg-transparent px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-muted/60 focus-visible:outline-none',
             ]"
             @input="onAmountInput"
             @focus="amountFocused = true"
             @blur="amountFocused = false"
           />
           <label :for="fieldIds.monedaOrigen" class="sr-only">Moneda que envías</label>
-          <select
+          <CurrencySelect
             :id="fieldIds.monedaOrigen"
             v-model="form.values.monedaOrigen"
-            :aria-invalid="form.errors.value.monedaOrigen ? 'true' : undefined"
-            :aria-describedby="form.errors.value.monedaOrigen ? 'exchange-from-error' : undefined"
-            class="w-36 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px] sm:w-40 dark:bg-surface-muted"
-          >
-            <option v-for="currency in CURRENCIES" :key="currency" :value="currency">
-              {{ currency }} · {{ CURRENCY_NAMES[currency] }}
-            </option>
-          </select>
+            :invalid="Boolean(form.errors.value.monedaOrigen)"
+            :described-by="form.errors.value.monedaOrigen ? 'exchange-from-error' : undefined"
+          />
         </div>
         <p
           v-if="form.errors.value.monto"
@@ -252,7 +257,7 @@ async function submit() {
         <div class="h-px flex-1 bg-line" />
         <button
           type="button"
-          class="group/swap flex size-11 items-center justify-center rounded-full border border-line-strong bg-surface text-ink hover:border-brand hover:bg-brand-soft active:scale-90"
+          class="group/swap flex size-11 items-center justify-center rounded-full bg-brand-soft text-brand-ink shadow-sm transition-[background-color,box-shadow,scale] duration-200 hover:bg-brand/20 hover:shadow-md active:scale-90"
           aria-label="Invertir monedas"
           @click="swapCurrencies"
         >
@@ -276,8 +281,8 @@ async function submit() {
         <span id="exchange-receive-label" class="text-sm font-medium">Recibes (estimado)</span>
         <div
           :class="[
-            'flex h-16 overflow-hidden rounded-[10px] bg-surface-muted',
-            form.errors.value.monedaDestino ? 'border-[1.5px] border-danger' : 'border border-line',
+            'flex h-16 rounded-xl border-b-2 bg-canvas dark:bg-surface-muted',
+            form.errors.value.monedaDestino ? 'border-danger' : 'border-transparent',
           ]"
         >
           <output
@@ -301,17 +306,12 @@ async function submit() {
             <span v-else class="text-2xl font-semibold text-muted">—</span>
           </output>
           <label :for="fieldIds.monedaDestino" class="sr-only">Moneda que recibes</label>
-          <select
+          <CurrencySelect
             :id="fieldIds.monedaDestino"
             v-model="form.values.monedaDestino"
-            :aria-invalid="form.errors.value.monedaDestino ? 'true' : undefined"
-            :aria-describedby="form.errors.value.monedaDestino ? 'exchange-to-error' : undefined"
-            class="w-36 flex-none border-l border-line bg-canvas px-3 text-[15px] font-semibold text-ink focus-visible:outline-offset-[-2px] sm:w-40 dark:bg-surface-muted"
-          >
-            <option v-for="currency in CURRENCIES" :key="currency" :value="currency">
-              {{ currency }} · {{ CURRENCY_NAMES[currency] }}
-            </option>
-          </select>
+            :invalid="Boolean(form.errors.value.monedaDestino)"
+            :described-by="form.errors.value.monedaDestino ? 'exchange-to-error' : undefined"
+          />
         </div>
         <p
           v-if="form.errors.value.monedaDestino"
@@ -326,7 +326,7 @@ async function submit() {
         v-if="reviewing && preview"
         role="group"
         aria-labelledby="exchange-review-title"
-        class="flex animate-slide-down flex-col gap-4 rounded-xl border border-brand bg-brand-soft/50 p-4 sm:p-5"
+        class="flex animate-slide-down flex-col gap-4 rounded-xl bg-brand-soft/60 p-4 sm:p-5"
         @keydown.esc="backToEdit"
       >
         <h3
@@ -354,11 +354,41 @@ async function submit() {
         <p class="text-[13px] leading-relaxed text-muted">
           Se registra con el tipo de cambio vigente al confirmar y se redondea a 2 decimales.
         </p>
-        <div class="flex flex-col-reverse gap-3 sm:flex-row">
-          <AppButton variant="secondary" class="h-12" :disabled="submitting" @click="backToEdit">
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1fr_2fr]">
+          <AppButton
+            variant="surface"
+            class="order-2 h-12 sm:order-1"
+            :disabled="submitting"
+            @click="backToEdit"
+          >
+            <svg
+              class="size-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" />
+            </svg>
             Editar
           </AppButton>
-          <AppButton type="submit" class="h-12 flex-1 text-base" :loading="submitting">
+          <AppButton type="submit" class="order-1 h-12 text-base sm:order-2" :loading="submitting">
+            <svg
+              v-if="!submitting"
+              class="size-4.5"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2.2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
             {{ submitting ? 'Registrando…' : 'Confirmar cambio' }}
           </AppButton>
         </div>
