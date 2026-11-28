@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { watch } from 'vue'
+import { computed, watch } from 'vue'
 
 import { useForm } from '@/shared/forms/use-form'
 import AppButton from '@/shared/ui/AppButton.vue'
-import FormField from '@/shared/ui/FormField.vue'
 
-import { RANGE_SHORTCUTS, type RangeShortcut } from '../history-range'
 import type { HistoryQuery } from '../history-query'
+import { defaultRange } from '../history-range'
 import { validateHistoryFilters, type HistoryFilters } from '../validation'
+import DateRangePicker from './DateRangePicker.vue'
 import UserPicker from './UserPicker.vue'
 
 const props = defineProps<{
@@ -26,22 +26,35 @@ const fromQuery = (query: HistoryQuery): HistoryFilters => ({
 })
 
 const form = useForm<HistoryFilters>(fromQuery(props.query), validateHistoryFilters)
+/** Both dates are picked in one field. */
 const fieldIds: Record<keyof HistoryFilters, string> = {
-  startDate: 'history-start',
-  endDate: 'history-end',
+  startDate: 'history-range',
+  endDate: 'history-range',
   userId: 'history-user',
 }
+const rangeError = computed(() => form.errors.value.startDate ?? form.errors.value.endDate)
 
-// Back/forward and the shortcuts change the query: the fields follow it.
+// Back/forward changes the query: the fields follow it.
 watch(
   () => props.query,
   (query) => form.reset(fromQuery(query)),
 )
 
-/** Marks the shortcut whose range is the one on screen. */
-function isApplied(shortcut: RangeShortcut): boolean {
-  const range = shortcut.range(props.today)
-  return range.startDate === props.query.startDate && range.endDate === props.query.endDate
+/** The filters the page opens with: the last 7 days of one's own history. */
+const defaults = computed<HistoryFilters>(() => ({ ...defaultRange(props.today), userId: '' }))
+const isDefault = computed(() =>
+  [props.query, form.values].every(
+    (filters) =>
+      filters.startDate === defaults.value.startDate &&
+      filters.endDate === defaults.value.endDate &&
+      !filters.userId.trim(),
+  ),
+)
+
+/** Back to the opening filters, searched right away. */
+function clearFilters() {
+  form.reset(defaults.value)
+  emit('search', defaults.value)
 }
 
 async function submit() {
@@ -51,83 +64,56 @@ async function submit() {
   }
   emit('search', { ...form.values, userId: form.values.userId.trim() })
 }
-
-function applyShortcut(shortcut: RangeShortcut) {
-  Object.assign(form.values, shortcut.range(props.today))
-  void submit()
-}
 </script>
 
 <template>
-  <!--
-    Wide screens, admin: dates, user and the button on one line, the range
-    shortcuts under the dates. Otherwise everything flows in a row and wraps.
-  -->
   <form
     aria-label="Filtros"
     novalidate
-    :class="[
-      'card relative z-10 flex animate-rise flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5',
-      canChooseUser &&
-        'lg:grid lg:grid-cols-[11rem_11rem_minmax(0,1fr)_auto] lg:gap-x-3 lg:gap-y-2.5',
-    ]"
+    class="card relative z-10 flex animate-rise flex-col gap-4 p-4 sm:flex-row sm:flex-wrap sm:items-start sm:px-5 sm:py-4.5"
     @submit.prevent="submit"
   >
-    <div class="grid grid-cols-2 gap-3 sm:contents">
-      <FormField
-        :id="fieldIds.startDate"
-        v-model="form.values.startDate"
-        class="sm:w-44 lg:col-start-1 lg:row-start-1 lg:w-auto"
-        type="date"
-        label="Desde"
-        :error="form.errors.value.startDate"
+    <div class="flex flex-col gap-1.5 sm:w-80">
+      <label for="history-range" class="text-sm font-medium">Fechas</label>
+      <!-- Applying a range searches right away, like the button. -->
+      <DateRangePicker
+        id="history-range"
+        v-model:start-date="form.values.startDate"
+        v-model:end-date="form.values.endDate"
+        :max="today"
+        :error="rangeError"
+        @apply="submit"
       />
-      <FormField
-        :id="fieldIds.endDate"
-        v-model="form.values.endDate"
-        class="sm:w-44 lg:col-start-2 lg:row-start-1 lg:w-auto"
-        type="date"
-        label="Hasta"
-        :error="form.errors.value.endDate"
-      />
-    </div>
-
-    <!-- Lined up with the fields, below their labels. -->
-    <div
-      role="group"
-      aria-label="Rangos rápidos"
-      :class="[
-        'flex flex-wrap gap-1.5 sm:mt-6.5 sm:h-11 sm:items-center',
-        canChooseUser && 'lg:col-span-2 lg:col-start-1 lg:row-start-2 lg:mt-0 lg:h-auto',
-      ]"
-    >
-      <button
-        v-for="shortcut in RANGE_SHORTCUTS"
-        :key="shortcut.id"
-        type="button"
-        :aria-pressed="isApplied(shortcut)"
-        class="h-11 rounded-full px-3.5 text-[13px] transition-colors duration-200 sm:h-9 sm:px-3 aria-pressed:bg-brand-soft aria-pressed:font-semibold aria-pressed:text-brand-ink aria-[pressed=false]:bg-canvas aria-[pressed=false]:font-medium aria-[pressed=false]:text-muted aria-[pressed=false]:hover:bg-brand-soft aria-[pressed=false]:hover:text-brand-ink dark:aria-[pressed=false]:bg-surface-muted"
-        @click="applyShortcut(shortcut)"
-      >
-        {{ shortcut.label }}
-      </button>
     </div>
 
     <UserPicker
       v-if="canChooseUser"
       :id="fieldIds.userId"
       v-model="form.values.userId"
-      class="sm:min-w-64 sm:flex-1 lg:col-start-3 lg:row-span-2 lg:row-start-1 lg:min-w-0"
+      class="sm:min-w-64 sm:flex-1"
       label="Usuario (opcional)"
       hint="Vacío: ves tu propio historial."
       :error="form.errors.value.userId"
     />
 
-    <AppButton
-      type="submit"
-      :class="['sm:mt-6.5 sm:ml-auto', canChooseUser && 'lg:col-start-4 lg:row-start-1 lg:ml-0']"
-    >
-      Consultar
-    </AppButton>
+    <div class="flex gap-2 sm:mt-6.5">
+      <AppButton type="submit" class="flex-1 sm:flex-none">Consultar</AppButton>
+      <AppButton variant="ghost" :disabled="isDefault" @click="clearFilters">
+        <svg
+          class="size-4"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+          <path d="M3 3v5h5" />
+        </svg>
+        Limpiar filtros
+      </AppButton>
+    </div>
   </form>
 </template>

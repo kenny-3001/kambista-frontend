@@ -19,7 +19,7 @@ import {
   type HistoryQuery,
 } from '../history-query'
 import { peruToday } from '../history-range'
-import { pageCount, pageSummary } from '../pagination'
+import { pageSummary } from '../pagination'
 import type { HistoryFilters as Filters } from '../validation'
 
 const route = useRoute()
@@ -103,7 +103,6 @@ const rangeLabel = computed(
 const countLabel = computed(
   () => `${total.value} ${total.value === 1 ? 'operación' : 'operaciones'}`,
 )
-const hasPages = computed(() => pageCount(total.value, HISTORY_PAGE_SIZE) > 1)
 
 /** The admin goes back to their own history from another user's. */
 function showOwn() {
@@ -205,9 +204,7 @@ function showOwn() {
       <template v-else>
         <!-- While another page loads, the current one stays, dimmed. -->
         <HistoryTable :items="items" :class="loading && 'opacity-60'" />
-        <!-- A single page needs no navigation: the header already counts it. -->
         <HistoryPagination
-          v-if="hasPages"
           :page="query.page"
           :total="total"
           :page-size="HISTORY_PAGE_SIZE"

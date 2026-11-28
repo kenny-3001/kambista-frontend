@@ -4,8 +4,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { apiError, json, mockApi, type RecordedRequest } from '@/__tests__/fake-fetch'
 import { API_USER, apiSession, renderApp } from '@/__tests__/render-app'
 
-import { HISTORY_MESSAGES } from '../validation'
-
 /** 23 operations, newest first, one per hour back from 26/11 08:00 Lima. */
 const ALL = Array.from({ length: 23 }, (_, i) => ({
   id: `tx-${i + 1}`,
@@ -69,10 +67,25 @@ type Wrapper = Awaited<ReturnType<typeof renderHistory>>['wrapper']
 
 const rows = (wrapper: Wrapper) => wrapper.findAll('tbody tr').map((row) => row.text())
 const button = (wrapper: Wrapper, label: string) =>
-  wrapper.findAll('button').find((b) => b.text() === label)!
+  label === ''
+    ? wrapper.get('button[aria-label="Mes anterior"]')
+    : wrapper.findAll('button').find((b) => b.text() === label)!
 const click = async (wrapper: Wrapper, label: string) => {
   await button(wrapper, label).trigger('click')
   await flushPromises()
+}
+const rangeField = (wrapper: Wrapper) => wrapper.get('#history-range')
+/** Picks a range as a person does: opens the calendar, clicks both days, applies. */
+const pickRange = async (wrapper: Wrapper, start: string, end: string) => {
+  await rangeField(wrapper).trigger('click')
+  await flushPromises()
+  for (const date of [start, end]) {
+    for (let tries = 0; !wrapper.find(`[data-date="${date}"]`).exists() && tries < 24; tries++) {
+      await button(wrapper, '').trigger('click')
+    }
+    await wrapper.get(`[data-date="${date}"]`).trigger('click')
+  }
+  await click(wrapper, 'Aplicar')
 }
 const search = async (wrapper: Wrapper) => {
   await wrapper.get('form[aria-label="Filtros"]').trigger('submit')
@@ -107,9 +120,8 @@ describe('HistoryView', () => {
     expect(rows(wrapper)[0]).toBe('26/11/2026 · 08:00USD → PEN$ 100.003.496S/ 349.60')
     expect(rows(wrapper)[1]).toContain('PEN → USDS/ 101.003.496$ 349.60')
     expect(wrapper.text()).toContain('Mostrando 1–10 de 23 operaciones')
-    expect(wrapper.text()).toContain('Página 1 de 3')
-    expect(button(wrapper, 'Últimos 7 días').attributes('aria-pressed')).toBe('true')
-    expect(button(wrapper, 'Hoy').attributes('aria-pressed')).toBe('false')
+    expect(wrapper.get('nav[aria-label="Paginación"] [aria-current="page"]').text()).toBe('1')
+    expect(rangeField(wrapper).text()).toBe('20/11/2026 – 26/11/2026')
     expect(document.title).toBe('Historial · Kambista')
   })
 
@@ -141,27 +153,26 @@ describe('HistoryView', () => {
       endDate: '2026-11-15',
       page: '3',
     })
-    expect((wrapper.get('#history-start').element as HTMLInputElement).value).toBe('2026-11-01')
-    expect((wrapper.get('#history-end').element as HTMLInputElement).value).toBe('2026-11-15')
+    expect(rangeField(wrapper).text()).toBe('01/11/2026 – 15/11/2026')
   })
 
-  it('searches the chosen dates from the first page', async () => {
+  it('searches a range picked on the calendar right away, from the first page', async () => {
     const { wrapper, router, lastRequest } = await renderHistory()
     await click(wrapper, 'Siguiente')
 
-    await wrapper.get('#history-start').setValue('2026-11-01')
-    await wrapper.get('#history-end').setValue('2026-11-10')
-    await search(wrapper)
+    await pickRange(wrapper, '2026-10-25', '2026-11-10')
 
     expect(lastRequest()).toEqual({
-      startDate: '2026-11-01',
+      startDate: '2026-10-25',
       endDate: '2026-11-10',
       page: '1',
       limit: '10',
     })
     expect(router.currentRoute.value.fullPath).toBe(
-      '/historial?startDate=2026-11-01&endDate=2026-11-10',
+      '/historial?startDate=2026-10-25&endDate=2026-11-10',
     )
+    expect(rangeField(wrapper).text()).toBe('25/10/2026 – 10/11/2026')
+    expect(wrapper.find('[role="dialog"]').exists()).toBe(false)
   })
 
   it('refreshes when the same filters are searched again', async () => {
@@ -172,49 +183,72 @@ describe('HistoryView', () => {
     expect(historyRequests()).toHaveLength(2)
   })
 
-  it('applies a shortcut right away', async () => {
-    const { wrapper, lastRequest } = await renderHistory()
+  it('clears the filters back to the last 7 days, searching right away', async () => {
+    const { wrapper, router, lastRequest } = await renderHistory(
+      '/historial?startDate=2026-11-01&endDate=2026-11-15&page=2',
+    )
+    expect(button(wrapper, 'Limpiar filtros').attributes('disabled')).toBeUndefined()
 
-    await click(wrapper, 'Hoy')
-    expect(lastRequest()).toMatchObject({ startDate: '2026-11-26', endDate: '2026-11-26' })
-    expect(button(wrapper, 'Hoy').attributes('aria-pressed')).toBe('true')
+    await click(wrapper, 'Limpiar filtros')
 
-    await click(wrapper, 'Este mes')
-    expect(lastRequest()).toMatchObject({ startDate: '2026-11-01', endDate: '2026-11-26' })
+    expect(lastRequest()).toEqual({
+      startDate: '2026-11-20',
+      endDate: '2026-11-26',
+      page: '1',
+      limit: '10',
+    })
+    expect(router.currentRoute.value.fullPath).toBe(
+      '/historial?startDate=2026-11-20&endDate=2026-11-26',
+    )
+    expect(rangeField(wrapper).text()).toBe('20/11/2026 – 26/11/2026')
+    // Nothing left to clear.
+    expect(button(wrapper, 'Limpiar filtros').attributes('disabled')).toBeDefined()
   })
 
-  it('does not search a reversed range, and says why on the end date', async () => {
+  it('offers no shortcuts: the range comes from the calendar', async () => {
+    const { wrapper } = await renderHistory()
+
+    for (const label of ['Hoy', 'Últimos 7 días', 'Este mes']) {
+      expect(wrapper.findAll('button').some((b) => b.text() === label)).toBe(false)
+    }
+  })
+
+  it('does not search until both days are picked', async () => {
     const { wrapper, historyRequests } = await renderHistory()
 
-    await wrapper.get('#history-start').setValue('2026-11-27')
-    await search(wrapper)
+    await rangeField(wrapper).trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-date="2026-11-03"]').trigger('click')
 
-    expect(wrapper.get('#history-end-error').text()).toBe(HISTORY_MESSAGES.reversed)
-    expect(wrapper.get('#history-end').attributes('aria-invalid')).toBe('true')
-    expect(document.activeElement?.id).toBe('history-end')
+    expect(button(wrapper, 'Aplicar').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Desde el 03/11/2026 · elige el día final')
     expect(historyRequests()).toHaveLength(1)
   })
 
-  it('asks for both dates when one is cleared', async () => {
-    const { wrapper } = await renderHistory()
+  it('leaves the range as it was when the calendar is cancelled', async () => {
+    const { wrapper, historyRequests } = await renderHistory()
 
-    await wrapper.get('#history-start').setValue('')
-    await search(wrapper)
+    await rangeField(wrapper).trigger('click')
+    await flushPromises()
+    await wrapper.get('[data-date="2026-11-03"]').trigger('click')
+    await wrapper.get('[data-date="2026-11-05"]').trigger('click')
+    await click(wrapper, 'Cancelar')
 
-    expect(wrapper.get('#history-start-error').text()).toBe(HISTORY_MESSAGES.startRequired)
-    expect(document.activeElement?.id).toBe('history-start')
+    expect(rangeField(wrapper).text()).toBe('20/11/2026 – 26/11/2026')
+    expect(historyRequests()).toHaveLength(1)
+    expect(document.activeElement?.id).toBe('history-range')
   })
 
   it('brings the fields back with the browser history', async () => {
     const { wrapper, router } = await renderHistory()
-    await click(wrapper, 'Hoy')
+    await pickRange(wrapper, '2026-11-26', '2026-11-26')
+    expect(rangeField(wrapper).text()).toBe('26/11/2026 – 26/11/2026')
 
     router.back()
     await vi.waitFor(() => expect(router.currentRoute.value.query.startDate).toBe('2026-11-20'))
     await flushPromises()
 
-    expect((wrapper.get('#history-start').element as HTMLInputElement).value).toBe('2026-11-20')
-    expect(button(wrapper, 'Últimos 7 días').attributes('aria-pressed')).toBe('true')
+    expect(rangeField(wrapper).text()).toBe('20/11/2026 – 26/11/2026')
   })
 
   it('keeps the keyboard focus on the pagination at the first and last page', async () => {
@@ -291,7 +325,7 @@ describe('HistoryView', () => {
     expect(announced()).toBe('Mostrando 11–20 de 23 operaciones')
 
     empty = true
-    await click(wrapper, 'Hoy')
+    await pickRange(wrapper, '2026-11-26', '2026-11-26')
     expect(announced()).toBe('No hay operaciones en este rango')
   })
 
@@ -320,6 +354,30 @@ describe('HistoryView', () => {
       expect(router.currentRoute.value.query.userId).toBe('u2')
       expect(wrapper.text()).toContain('Historial de Ana Torres · ana@example.com')
       expect(wrapper.text()).toContain('ana@example.com')
+    })
+
+    it('can clear a user picked but not searched yet', async () => {
+      const { wrapper } = await renderHistory('/historial', { admin: true })
+      expect(button(wrapper, 'Limpiar filtros').attributes('disabled')).toBeDefined()
+
+      await wrapper.get('#history-user').setValue('ana')
+      await vi.waitFor(() => expect(wrapper.findAll('[role="option"]')).toHaveLength(1))
+      await wrapper.get('[role="option"]').trigger('click')
+
+      expect(button(wrapper, 'Limpiar filtros').attributes('disabled')).toBeUndefined()
+    })
+
+    it('clears the chosen user too', async () => {
+      const { wrapper, router, lastRequest } = await renderHistory(
+        '/historial?startDate=2026-11-20&endDate=2026-11-26&userId=u2',
+        { admin: true },
+      )
+
+      await click(wrapper, 'Limpiar filtros')
+
+      expect(lastRequest()).not.toHaveProperty('userId')
+      expect(router.currentRoute.value.query).not.toHaveProperty('userId')
+      expect((wrapper.get('#history-user').element as HTMLInputElement).value).toBe('')
     })
 
     it('reads their own history while the field is empty', async () => {
@@ -373,16 +431,29 @@ describe('HistoryView', () => {
     expect(header).toContain('20/11/2026 – 26/11/2026')
   })
 
-  it('leaves out the page navigation when everything fits in one page', async () => {
+  it('shows the page options also when everything fits in one page', async () => {
     const { wrapper } = await renderHistory('/historial', {
       history: () => json(200, ALL.slice(0, 3), { 'X-Total-Count': '3' }),
     })
 
     expect(wrapper.get('[data-results-header]').text()).toContain('3 operaciones')
-    // Counted once, in the header: no bar below repeating it.
-    const results = wrapper.get('[aria-labelledby="history-results-title"]').text()
-    expect(results.match(/3 operaciones/g)).toHaveLength(1)
-    expect(wrapper.find('nav[aria-label="Paginación"]').exists()).toBe(false)
+    const nav = wrapper.get('nav[aria-label="Paginación"]')
+    expect(nav.get('[aria-current="page"]').text()).toBe('1')
+    expect(button(wrapper, 'Anterior').attributes('disabled')).toBeDefined()
+    expect(button(wrapper, 'Siguiente').attributes('disabled')).toBeDefined()
+    expect(wrapper.text()).toContain('Mostrando 1–3 de 3 operaciones · 10 por página')
+  })
+
+  it('jumps to a page by its number', async () => {
+    const { wrapper, router, lastRequest } = await renderHistory()
+
+    await wrapper.get('button[aria-label="Página 3"]').trigger('click')
+    await flushPromises()
+
+    expect(lastRequest()).toMatchObject({ page: '3', limit: '10' })
+    expect(router.currentRoute.value.query.page).toBe('3')
+    expect(wrapper.get('nav[aria-label="Paginación"] [aria-current="page"]').text()).toBe('3')
+    expect(rows(wrapper)).toHaveLength(3)
   })
 
   it('says when there are no operations in the range, with a way to make one', async () => {

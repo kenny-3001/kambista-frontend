@@ -67,16 +67,18 @@ describe('focus on navigation', () => {
 
   it('keeps the focus when only the filters or the page change', async () => {
     const { router } = await renderLoggedIn('/historial')
-    const shortcut = [...document.querySelectorAll('button')].find(
-      (b) => b.textContent?.trim() === 'Hoy',
-    )!
-    shortcut.focus()
+    const field = document.getElementById('history-range')!
+    field.focus()
 
-    shortcut.click()
+    // What applying a new range does: same page, other dates in the URL.
+    await router.push({
+      path: '/historial',
+      query: { startDate: '2026-11-01', endDate: '2026-11-02' },
+    })
     await flushPromises()
 
     expect(router.currentRoute.value.path).toBe('/historial')
-    expect(document.activeElement).toBe(shortcut)
+    expect(document.activeElement).toBe(field)
   })
 
   it('lets keyboard users skip the header', async () => {
