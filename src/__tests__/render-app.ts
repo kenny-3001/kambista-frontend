@@ -14,7 +14,7 @@ import { http } from '@/shared/api/http'
  * first run after a fresh clone compiles each one then, which can take longer
  * than the 1 s `vi.waitFor` allows by default.
  */
-export const PAGE_LOAD = { timeout: 10_000 }
+export const PAGE_LOAD = { timeout: 20_000 }
 
 /** A user as the API returns it. */
 export const API_USER = {
