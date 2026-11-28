@@ -4,6 +4,14 @@ Aplicación web para cambiar dólares y soles con el tipo de cambio oficial de S
 
 Stack: Vue 3, Vite, TypeScript (estricto), Vue Router, Pinia, Tailwind CSS, decimal.js y Vitest.
 
+## Prueba técnica
+
+Este repositorio es la solución a la prueba técnica Fullstack de Kambista y sigue lo que pide su enunciado.
+
+- **Inicio:** recibí el enunciado por correo el 24 de noviembre de 2026 a las 8:00.
+- **Plazo:** las instrucciones de entrega indican un tiempo estimado de 5 días desde el inicio, es decir, hasta el 29 de noviembre de 2026.
+- **Entrega:** 28 de noviembre de 2026, dentro del plazo.
+
 ## Funcionalidades
 
 - **Registro e inicio de sesión**, con los mismos mensajes de validación que la API y sus errores mostrados en el campo que corresponde (email ya registrado, credenciales incorrectas, bloqueo temporal tras varios intentos fallidos con los minutos a esperar). Al registrarse, la contraseña se escribe dos veces y una lista muestra, mientras se escribe, qué requisitos ya cumple: al menos 8 caracteres, una letra, un número y ningún espacio, las mismas reglas que exige la API. Los campos de email y contraseña ignoran los espacios: al escribir o pegar, nunca llegan al campo ni cuentan como carácter, así que un espacio que se cuela no impide registrarse ni entrar.
