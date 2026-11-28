@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from 'vue'
+import Decimal from 'decimal.js'
+import { computed, nextTick, ref, watch, type Ref } from 'vue'
 
 import { isApiError } from '@/shared/api/api-error'
 import { formatAmount, formatMoney, formatRate } from '@/shared/format'
@@ -11,14 +12,17 @@ import { toFormAlert, type FormAlert } from '@/shared/ui/alert'
 
 import { exchangeApi, type ExchangeRateDto, type TransactionDto } from '../api/exchange-api'
 import {
+  AMOUNT_MAX_DECIMALS,
+  amountToSend,
   appliedRate,
   appliedSide,
   convert,
+  hasAmbiguousComma,
   normalizeAmount,
   sanitizeAmountInput,
   type RatePrices,
 } from '../exchange-math'
-import { amountHint, validateExchange, type ExchangeForm } from '../validation'
+import { amountHint, EXCHANGE_MESSAGES, validateExchange, type ExchangeForm } from '../validation'
 import CurrencySelect from './CurrencySelect.vue'
 
 const props = defineProps<{ rate: ExchangeRateDto | null }>()
@@ -66,6 +70,7 @@ const preview = computed(() => {
   const received = convert(amount, from, prices.value).toString()
   return {
     result: formatAmount(received),
+    receivedRaw: received,
     sent: formatMoney(amount, from),
     received: formatMoney(received, to),
     rateLabel: `${from === 'USD' ? 'Venta' : 'Compra'} ${formatRate(rate)}`,
@@ -79,6 +84,7 @@ const preview = computed(() => {
  * the error below the field takes over.
  */
 const hint = computed(() => {
+  if (driver.value === 'receive') return null
   if (preview.value || form.errors.value.monto || form.errors.value.monedaDestino) return null
   const { monedaOrigen, monedaDestino } = form.values
   if (monedaOrigen && monedaOrigen === monedaDestino) return 'Elige monedas distintas'
@@ -95,9 +101,8 @@ const shownAmount = computed(() => {
   return formatAmount(amount)
 })
 
-/** Only numbers get into the amount: anything else is dropped as typed or pasted. */
-function onAmountInput(event: Event) {
-  const input = event.target as HTMLInputElement
+/** Only numbers get into an amount: anything else is dropped as typed or pasted. */
+function keepOnlyAmount(input: HTMLInputElement): string {
   const clean = sanitizeAmountInput(input.value)
   if (clean !== input.value) {
     // Keep the cursor after what was typed, minus what was dropped before it.
@@ -105,8 +110,110 @@ function onAmountInput(event: Event) {
     input.value = clean
     input.setSelectionRange(caret, caret)
   }
-  form.values.monto = clean
+  return clean
 }
+
+/**
+ * Either amount can be typed, and the one typed last works out the other:
+ * what is sent gives what is received, as the API computes it, and what is
+ * wanted gives what must be sent. The API always gets the amount to send.
+ */
+const driver = ref<'send' | 'receive'>('send')
+const receiveRaw = ref('')
+const receiveFocused = ref(false)
+
+/**
+ * Entering an amount selects it whole, so typing replaces it, when it was
+ * worked out by the app (typing there means a new amount) or when it changes
+ * format: out of focus it reads "1,500.50", in focus "1500.50", and that
+ * change would drop a selection made to replace it.
+ */
+async function selectOnFocus(event: FocusEvent, focused: Ref<boolean>, workedOut: boolean) {
+  const input = event.target as HTMLInputElement
+  const before = input.value
+  focused.value = true
+  await nextTick()
+  if (document.activeElement !== input) return
+  if (workedOut || input.value !== before) input.select()
+}
+
+const onAmountFocus = (event: FocusEvent) =>
+  selectOnFocus(event, amountFocused, driver.value === 'receive')
+const onReceiveFocus = (event: FocusEvent) =>
+  selectOnFocus(event, receiveFocused, driver.value === 'send')
+
+function onAmountInput(event: Event) {
+  driver.value = 'send'
+  form.values.monto = keepOnlyAmount(event.target as HTMLInputElement)
+}
+
+function onReceiveInput(event: Event) {
+  driver.value = 'receive'
+  receiveRaw.value = keepOnlyAmount(event.target as HTMLInputElement)
+}
+
+const RECEIVE_MESSAGES = {
+  notANumber: 'Lo que recibes debe ser un número',
+  tooManyDecimals: `Lo que recibes admite como máximo ${AMOUNT_MAX_DECIMALS} decimales`,
+} as const
+
+/** What to send for the amount typed in "Recibes", or why it cannot be worked out. */
+const fromReceive = computed<{ monto: string; hint: string | null }>(() => {
+  const raw = receiveRaw.value
+  const { monedaOrigen: from, monedaDestino: to } = form.values
+  if (raw.trim() === '') return { monto: '', hint: null }
+  if (from && from === to) return { monto: '', hint: 'Elige monedas distintas' }
+  if (hasAmbiguousComma(raw)) return { monto: '', hint: EXCHANGE_MESSAGES.amountAmbiguousComma }
+  const received = normalizeAmount(raw)
+  if (received === null) return { monto: '', hint: RECEIVE_MESSAGES.notANumber }
+  const value = new Decimal(received)
+  if (value.decimalPlaces() > AMOUNT_MAX_DECIMALS) {
+    return { monto: '', hint: RECEIVE_MESSAGES.tooManyDecimals }
+  }
+  // Zero may still become 0.50; without a rate there is nothing to work out.
+  if (value.isZero() || !prices.value || !isCurrency(from)) return { monto: '', hint: null }
+  return { monto: amountToSend(received, from, prices.value).toFixed(2), hint: null }
+})
+
+// Typing "Recibes" (or changing currencies or rate after it) fills the amount to send.
+watch(
+  () => (driver.value === 'receive' ? fromReceive.value.monto : null),
+  (monto) => {
+    if (monto !== null) form.values.monto = monto
+  },
+)
+
+/** Why there is no amount to send, said in its box while "Recibes" is typed. */
+const sendHint = computed(() => {
+  if (driver.value !== 'receive' || form.errors.value.monto) return null
+  if (fromReceive.value.hint) return fromReceive.value.hint
+  return form.values.monto ? (amountHint(form.values, prices.value) ?? null) : null
+})
+
+// Out of focus, "Recibes" shows what will really be received, which can be
+// a little more than what was typed (see `amountToSend`); in focus, what was
+// typed, to keep editing it.
+const shownReceive = computed(() => {
+  if (driver.value === 'send') return preview.value?.result ?? ''
+  if (receiveFocused.value || !preview.value) return receiveRaw.value
+  return preview.value.result
+})
+
+/** Some amounts cannot be received exactly: say what will be, and for how much. */
+const roundingNote = computed(() => {
+  const { monedaDestino: to } = form.values
+  if (driver.value !== 'receive' || !preview.value || !isCurrency(to)) return null
+  const wanted = normalizeAmount(receiveRaw.value)
+  if (!wanted || new Decimal(wanted).equals(preview.value.receivedRaw)) return null
+  return `No se puede recibir exactamente ${formatMoney(wanted, to)}: con ${preview.value.sent} recibirás ${preview.value.received}.`
+})
+
+/** What screen readers hear as the other amount is worked out. */
+const liveResult = computed(() => {
+  if (driver.value === 'send')
+    return preview.value ? `Recibes ${preview.value.received}` : (hint.value ?? '')
+  return preview.value ? `Envías ${preview.value.sent}` : (sendHint.value ?? '')
+})
 
 watch(
   () => appliedSide(form.values.monedaOrigen, form.values.monedaDestino),
@@ -169,6 +276,8 @@ async function submit() {
     step.value = 'edit'
     emit('created', transaction)
     form.reset({ monedaOrigen, monedaDestino })
+    driver.value = 'send'
+    receiveRaw.value = ''
     // Ready for the next one, without pulling the page away from the receipt.
     await nextTick()
     amountInput.value?.focus({ preventScroll: true })
@@ -213,22 +322,36 @@ async function submit() {
               : 'border-transparent focus-within:border-brand focus-within:bg-brand-soft/60 hover:not-focus-within:bg-line/60 dark:hover:not-focus-within:bg-line dark:focus-within:bg-brand-soft/60',
           ]"
         >
-          <input
-            :id="fieldIds.monto"
-            ref="amountInput"
-            :value="shownAmount"
-            inputmode="decimal"
-            autocomplete="off"
-            placeholder="0.00"
-            :aria-invalid="form.errors.value.monto ? 'true' : undefined"
-            :aria-describedby="form.errors.value.monto ? 'exchange-amount-error' : undefined"
-            :class="[
-              'min-w-0 flex-1 bg-transparent px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-muted/60 focus-visible:outline-none',
-            ]"
-            @input="onAmountInput"
-            @focus="amountFocused = true"
-            @blur="amountFocused = false"
-          />
+          <div class="relative flex min-w-0 flex-1">
+            <input
+              :id="fieldIds.monto"
+              ref="amountInput"
+              :value="shownAmount"
+              inputmode="decimal"
+              autocomplete="off"
+              :placeholder="sendHint ? '' : '0.00'"
+              :aria-invalid="form.errors.value.monto ? 'true' : undefined"
+              :aria-describedby="
+                form.errors.value.monto
+                  ? 'exchange-amount-error'
+                  : sendHint
+                    ? 'exchange-amount-hint'
+                    : undefined
+              "
+              class="min-w-0 flex-1 bg-transparent px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-muted/60 focus-visible:outline-none"
+              @input="onAmountInput"
+              @focus="onAmountFocus"
+              @blur="amountFocused = false"
+            />
+            <span
+              v-if="sendHint && !amountFocused"
+              id="exchange-amount-hint"
+              :key="sendHint"
+              data-hint
+              class="pointer-events-none absolute inset-y-0 right-2 left-4 flex animate-fade items-center text-[13px] leading-snug text-danger"
+              >{{ sendHint }}</span
+            >
+          </div>
           <label :for="fieldIds.monedaOrigen" class="sr-only">Moneda que envías</label>
           <CurrencySelect
             :id="fieldIds.monedaOrigen"
@@ -278,33 +401,37 @@ async function submit() {
       </div>
 
       <div class="flex flex-col gap-2">
-        <span id="exchange-receive-label" class="text-sm font-medium">Recibes (estimado)</span>
+        <label for="exchange-receive" class="text-sm font-medium">Recibes</label>
         <div
           :class="[
-            'flex h-16 rounded-xl border-b-2 bg-canvas dark:bg-surface-muted',
-            form.errors.value.monedaDestino ? 'border-danger' : 'border-transparent',
+            'flex h-16 rounded-xl border-b-2 bg-canvas transition-[background-color,border-color] duration-200 dark:bg-surface-muted',
+            form.errors.value.monedaDestino
+              ? 'border-danger focus-within:bg-brand-soft/60 dark:focus-within:bg-brand-soft/60'
+              : 'border-transparent focus-within:border-brand focus-within:bg-brand-soft/60 hover:not-focus-within:bg-line/60 dark:hover:not-focus-within:bg-line dark:focus-within:bg-brand-soft/60',
           ]"
         >
-          <output
-            aria-labelledby="exchange-receive-label"
-            class="flex min-w-0 flex-1 items-center px-4"
-          >
-            <!-- A new result remounts the span, which fades it in. -->
+          <div class="relative flex min-w-0 flex-1">
+            <input
+              id="exchange-receive"
+              :value="shownReceive"
+              inputmode="decimal"
+              autocomplete="off"
+              :placeholder="hint ? '' : '0.00'"
+              :aria-describedby="hint ? 'exchange-receive-hint' : undefined"
+              class="min-w-0 flex-1 bg-transparent px-4 text-2xl font-semibold text-ink tabular-nums placeholder:text-muted/60 focus-visible:outline-none"
+              @input="onReceiveInput"
+              @focus="onReceiveFocus"
+              @blur="receiveFocused = false"
+            />
             <span
-              v-if="preview"
-              :key="preview.result"
-              class="animate-fade text-2xl font-semibold text-ink tabular-nums"
-              >{{ preview.result }}</span
-            >
-            <span
-              v-else-if="hint"
+              v-if="hint && !receiveFocused"
+              id="exchange-receive-hint"
               :key="hint"
               data-hint
-              class="animate-fade text-[13px] leading-snug text-danger"
+              class="pointer-events-none absolute inset-y-0 right-2 left-4 flex animate-fade items-center text-[13px] leading-snug text-danger"
               >{{ hint }}</span
             >
-            <span v-else class="text-2xl font-semibold text-muted">—</span>
-          </output>
+          </div>
           <label :for="fieldIds.monedaDestino" class="sr-only">Moneda que recibes</label>
           <CurrencySelect
             :id="fieldIds.monedaDestino"
@@ -321,6 +448,8 @@ async function submit() {
           {{ form.errors.value.monedaDestino }}
         </p>
       </div>
+
+      <p class="sr-only" aria-live="polite">{{ liveResult }}</p>
 
       <div
         v-if="reviewing && preview"
@@ -407,6 +536,9 @@ async function submit() {
             <dt class="text-muted">Cálculo</dt>
             <dd class="tabular-nums">{{ preview.formula }}</dd>
           </div>
+          <p v-if="roundingNote" class="basis-full text-[13px] text-warning-ink">
+            {{ roundingNote }}
+          </p>
         </dl>
 
         <AppButton type="submit" class="h-12 text-base" :loading="submitting">

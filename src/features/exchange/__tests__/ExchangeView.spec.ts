@@ -50,6 +50,12 @@ async function renderExchange(overrides: { rate?: Handler; transactions?: Handle
 type Wrapper = Awaited<ReturnType<typeof renderExchange>>['wrapper']
 
 const amountInput = (wrapper: Wrapper) => wrapper.get('#exchange-amount')
+const receiveInput = (wrapper: Wrapper) => wrapper.get('#exchange-receive')
+/** What the "Recibes" box shows: the reason when there is one, the amount, or "—" when empty. */
+const estimate = (wrapper: Wrapper) =>
+  wrapper.find('#exchange-receive-hint').exists()
+    ? wrapper.get('#exchange-receive-hint').text()
+    : (receiveInput(wrapper).element as HTMLInputElement).value || '—'
 /** Picks a currency as a person does: opens the list and clicks the option. */
 const pickCurrency = async (wrapper: Wrapper, id: string, currency: string) => {
   await wrapper.get(`#${id}`).trigger('click')
@@ -109,7 +115,7 @@ describe('ExchangeView', () => {
 
     await amountInput(wrapper).setValue('100')
 
-    expect(wrapper.get('output').text()).toBe('349.60')
+    expect(estimate(wrapper)).toBe('349.60')
     expect(wrapper.get('form dl').text()).toContain('Venta 3.496')
     expect(wrapper.get('form dl').text()).toContain('100.00 × 3.496')
   })
@@ -122,7 +128,7 @@ describe('ExchangeView', () => {
 
     expect(wrapper.get('#exchange-from').attributes('data-value')).toBe('PEN')
     expect(wrapper.get('#exchange-to').attributes('data-value')).toBe('USD')
-    expect(wrapper.get('output').text()).toBe('143.27')
+    expect(estimate(wrapper)).toBe('143.27')
     expect(wrapper.get('form dl').text()).toContain('500.00 ÷ 3.490')
   })
 
@@ -161,7 +167,7 @@ describe('ExchangeView', () => {
 
       expect(wrapper.get('#exchange-to-error').text()).toBe(EXCHANGE_MESSAGES.sameCurrency)
       expect(wrapper.get('#exchange-to').attributes('aria-invalid')).toBe('true')
-      expect(wrapper.get('output').text()).toBe('—')
+      expect(estimate(wrapper)).toBe('—')
       expect(transactionRequests(requests)).toHaveLength(0)
     })
 
@@ -316,7 +322,7 @@ describe('ExchangeView', () => {
 
       await amountInput(wrapper).setValue(typed)
 
-      expect(wrapper.get('output').text()).toBe(message)
+      expect(estimate(wrapper)).toBe(message)
       // Not an error yet: nothing below the field, nothing marked invalid.
       expect(wrapper.find('#exchange-amount-error').exists()).toBe(false)
       expect(amountInput(wrapper).attributes('aria-invalid')).toBeUndefined()
@@ -328,7 +334,7 @@ describe('ExchangeView', () => {
       await amountInput(wrapper).setValue('100')
       await pickCurrency(wrapper, 'exchange-to', 'USD')
 
-      expect(wrapper.get('output').text()).toBe('Elige monedas distintas')
+      expect(estimate(wrapper)).toBe('Elige monedas distintas')
     })
 
     it('but not for a zero that may still become 0.50', async () => {
@@ -336,7 +342,7 @@ describe('ExchangeView', () => {
 
       await amountInput(wrapper).setValue('0')
 
-      expect(wrapper.get('output').text()).toBe('—')
+      expect(estimate(wrapper)).toBe('—')
     })
 
     it('and leaves it to the field error once the form was sent', async () => {
@@ -348,7 +354,7 @@ describe('ExchangeView', () => {
       expect(wrapper.get('#exchange-amount-error').text()).toBe(
         EXCHANGE_MESSAGES.amountTooManyDecimals,
       )
-      expect(wrapper.get('output').text()).toBe('—')
+      expect(estimate(wrapper)).toBe('—')
     })
   })
 
@@ -370,6 +376,88 @@ describe('ExchangeView', () => {
     expect(transactionRequests(requests)[0]?.body).toMatchObject({ monto: 1500.5 })
   })
 
+  describe('also works the other way: what to receive gives what to send', () => {
+    const sendValue = (wrapper: Wrapper) => (amountInput(wrapper).element as HTMLInputElement).value
+
+    it('works out the amount to send and sends it', async () => {
+      const { wrapper, requests } = await renderExchange()
+
+      await receiveInput(wrapper).setValue('349.60')
+
+      // 349.60 ÷ 3.496 (sell price, USD → PEN).
+      expect(sendValue(wrapper)).toBe('100.00')
+      expect(wrapper.get('form dl').text()).toContain('100.00 × 3.496')
+      await submit(wrapper)
+      expect(transactionRequests(requests)[0]?.body).toEqual({
+        monedaOrigen: 'USD',
+        monedaDestino: 'PEN',
+        monto: 100,
+      })
+    })
+
+    it('sends enough to receive at least what was asked, and says when it cannot be exact', async () => {
+      const { wrapper } = await renderExchange()
+      const receive = receiveInput(wrapper).element as HTMLInputElement
+
+      // $ 0.28 gives S/ 0.98, short of S/ 1.00; $ 0.29 gives S/ 1.01.
+      receive.focus()
+      await receiveInput(wrapper).setValue('1')
+
+      expect(sendValue(wrapper)).toBe('0.29')
+      expect(wrapper.get('form dl').text()).toContain(
+        'No se puede recibir exactamente S/ 1.00: con $ 0.29 recibirás S/ 1.01.',
+      )
+      // While typing it keeps what was typed; once left, it shows what will be received.
+      expect(receive.value).toBe('1')
+      receive.blur()
+      await flushPromises()
+      expect(receive.value).toBe('1.01')
+    })
+
+    it('multiplies by the buy price for PEN → USD, and follows a swap', async () => {
+      const { wrapper } = await renderExchange()
+
+      // S/ 100: $ 28.60 gives S/ 99.99, so $ 28.61 (S/ 100.02).
+      await receiveInput(wrapper).setValue('100')
+      expect(sendValue(wrapper)).toBe('28.61')
+
+      // Now $ 100 are wanted: S/ 348.99 ÷ 3.490 = 99.997, which rounds to $ 100.00.
+      await wrapper.get('button[aria-label="Invertir monedas"]').trigger('click')
+      expect(sendValue(wrapper)).toBe('348.99')
+    })
+
+    it('says in the other box why it cannot work it out', async () => {
+      const { wrapper } = await renderExchange()
+
+      await receiveInput(wrapper).setValue('100.555')
+
+      expect(sendValue(wrapper)).toBe('')
+      expect(wrapper.get('#exchange-amount-hint').text()).toBe(
+        'Lo que recibes admite como máximo 2 decimales',
+      )
+      expect(amountInput(wrapper).attributes('aria-describedby')).toBe('exchange-amount-hint')
+    })
+
+    it('lets the amount to send take over again when it is typed', async () => {
+      const { wrapper } = await renderExchange()
+
+      await receiveInput(wrapper).setValue('349.60')
+      await amountInput(wrapper).setValue('200')
+
+      expect(estimate(wrapper)).toBe('699.20')
+    })
+
+    it('only lets numbers in, and tells screen readers the amount worked out', async () => {
+      const { wrapper } = await renderExchange()
+
+      await receiveInput(wrapper).trigger('focus')
+      await receiveInput(wrapper).setValue('S/ 349a.60')
+
+      expect((receiveInput(wrapper).element as HTMLInputElement).value).toBe('349.60')
+      expect(wrapper.get('p.sr-only[aria-live="polite"]').text()).toBe('Envías $ 100.00')
+    })
+  })
+
   it('only lets numbers into the amount, typed or pasted', async () => {
     const { wrapper, requests } = await renderExchange()
     const input = amountInput(wrapper)
@@ -381,10 +469,38 @@ describe('ExchangeView', () => {
 
     await input.setValue('$ 1,500.50')
     expect((input.element as HTMLInputElement).value).toBe('1500.50')
-    expect(wrapper.get('output').text()).toBe('5,245.75')
+    expect(estimate(wrapper)).toBe('5,245.75')
 
     await submit(wrapper)
     expect(transactionRequests(requests)[0]?.body).toMatchObject({ monto: 1500.5 })
+  })
+
+  it('selects the whole amount on entering the field, so typing replaces it', async () => {
+    const { wrapper } = await renderExchange()
+    const input = amountInput(wrapper)
+    const field = input.element as HTMLInputElement
+
+    await input.setValue('1500.5')
+    expect(field.value).toBe('1,500.50')
+
+    field.focus()
+    await flushPromises()
+
+    expect(field.value).toBe('1500.5')
+    expect([field.selectionStart, field.selectionEnd]).toEqual([0, 6])
+  })
+
+  it('selects an amount worked out by the app on entering it, so typing replaces it', async () => {
+    const { wrapper } = await renderExchange()
+
+    await amountInput(wrapper).setValue('100')
+    const receive = receiveInput(wrapper).element as HTMLInputElement
+    expect(receive.value).toBe('349.60')
+
+    receive.focus()
+    await flushPromises()
+
+    expect([receive.selectionStart, receive.selectionEnd]).toEqual([0, 6])
   })
 
   it('keeps an invalid amount as typed, so it can be fixed', async () => {

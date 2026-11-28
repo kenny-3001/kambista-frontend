@@ -78,3 +78,28 @@ export function convert(amount: string, from: Currency, prices: RatePrices): Dec
   const converted = from === 'USD' ? value.times(rate) : value.dividedBy(rate)
   return converted.toDecimalPlaces(AMOUNT_MAX_DECIMALS, Decimal.ROUND_HALF_UP)
 }
+
+const CENT = new Decimal('0.01')
+
+/**
+ * The other way round: the smallest amount to send that gives at least
+ * `received` (USD → PEN `received ÷ sell`, PEN → USD `received × buy`).
+ * Amounts go in cents, so some results cannot be reached exactly: with a
+ * sell price of 3.465, $ 5.77 gives S/ 19.99 and $ 5.78 gives S/ 20.03, so
+ * asking for S/ 20.00 sends $ 5.78. Results come from `convert`, the same
+ * calculation as the API.
+ */
+export function amountToSend(received: string, from: Currency, prices: RatePrices): Decimal {
+  const wanted = new Decimal(received)
+  const rate = appliedRate(from, prices)
+  const exact = from === 'USD' ? wanted.dividedBy(rate) : wanted.times(rate)
+  let amount = exact.toDecimalPlaces(AMOUNT_MAX_DECIMALS, Decimal.ROUND_HALF_UP)
+  const gives = (sent: Decimal) => convert(sent.toString(), from, prices)
+  // A cent at a time: up while short of what was asked, down while a cent
+  // less still reaches it. Rounding moves it by a cent or two at most.
+  while (gives(amount).lessThan(wanted)) amount = amount.plus(CENT)
+  while (amount.greaterThan(CENT) && gives(amount.minus(CENT)).greaterThanOrEqualTo(wanted)) {
+    amount = amount.minus(CENT)
+  }
+  return amount
+}
